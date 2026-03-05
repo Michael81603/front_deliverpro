@@ -1,0 +1,2855 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeliverPro â€” Gestion Livraison & Finance</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --surface2: #191d26;
+    --surface3: #1e2330;
+    --border: #252b38;
+    --accent: #f97316;
+    --accent2: #fb923c;
+    --green: #22c55e;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --purple: #a855f7;
+    --yellow: #eab308;
+    --text: #f1f5f9;
+    --text2: #94a3b8;
+    --text3: #475569;
+    --radius: 12px;
+    --radius-lg: 18px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+  
+  /* LOGIN */
+  #loginScreen {
+    position: fixed; inset: 0; z-index: 1000;
+    background: linear-gradient(135deg, #0a0c10 0%, #111827 50%, #0a0c10 100%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .login-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 24px; padding: 48px; width: 420px;
+    box-shadow: 0 0 80px rgba(249,115,22,0.08);
+    animation: fadeUp 0.6s ease;
+  }
+  @keyframes fadeUp { from { opacity:0; transform: translateY(30px); } to { opacity:1; transform:translateY(0); } }
+  .login-logo { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: var(--accent); margin-bottom: 8px; }
+  .login-sub { color: var(--text2); font-size: 14px; margin-bottom: 36px; }
+  .login-tabs { display: flex; gap: 4px; background: var(--bg); border-radius: 10px; padding: 4px; margin-bottom: 28px; }
+  .login-tab { flex: 1; padding: 10px; text-align: center; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text2); transition: all 0.2s; }
+  .login-tab.active { background: var(--accent); color: white; }
+  .form-group { margin-bottom: 18px; }
+  .form-label { font-size: 12px; font-weight: 500; color: var(--text2); margin-bottom: 8px; display: block; letter-spacing: 0.05em; text-transform: uppercase; }
+  .form-input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; color: var(--text); font-size: 14px; font-family: 'DM Sans', sans-serif; outline: none; transition: border 0.2s; }
+  .form-input:focus { border-color: var(--accent); }
+  .btn-login { width: 100%; background: var(--accent); color: white; border: none; border-radius: 10px; padding: 14px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: 'Syne', sans-serif; transition: all 0.2s; }
+  .btn-login:hover { background: var(--accent2); transform: translateY(-1px); }
+  .login-hint { font-size: 12px; color: var(--text3); margin-top: 20px; text-align: center; }
+  .login-hint span { color: var(--accent); }
+
+  /* APP LAYOUT */
+  #app { display: none; min-height: 100vh; }
+  .layout { display: flex; min-height: 100vh; }
+  
+  /* SIDEBAR */
+  .sidebar { width: 260px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh; z-index: 100; }
+  .sidebar-brand { padding: 24px 20px; border-bottom: 1px solid var(--border); }
+  .brand-name { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; color: var(--accent); }
+  .brand-role { font-size: 11px; color: var(--text3); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.1em; }
+  .sidebar-nav { flex: 1; padding: 16px 12px; overflow-y: auto; }
+  .nav-section { font-size: 10px; font-weight: 600; color: var(--text3); letter-spacing: 0.12em; text-transform: uppercase; padding: 8px 8px 6px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; cursor: pointer; color: var(--text2); font-size: 13.5px; font-weight: 400; transition: all 0.15s; margin-bottom: 2px; }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(249,115,22,0.12); color: var(--accent); font-weight: 500; }
+  .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .nav-badge { margin-left: auto; background: var(--accent); color: white; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
+  .sidebar-footer { padding: 16px 12px; border-top: 1px solid var(--border); }
+  .user-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface2); }
+  .user-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; color: white; }
+  .user-info { flex: 1; }
+  .user-name { font-size: 13px; font-weight: 500; }
+  .user-role { font-size: 11px; color: var(--text3); }
+  .btn-logout { background: none; border: none; color: var(--text3); cursor: pointer; padding: 4px; border-radius: 6px; transition: color 0.2s; }
+  .btn-logout:hover { color: var(--red); }
+
+  /* MAIN CONTENT */
+  .main { flex: 1; margin-left: 260px; min-height: 100vh; }
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; height: 64px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; }
+  .page-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; }
+  .topbar-actions { display: flex; align-items: center; gap: 12px; }
+  .content { padding: 32px; }
+
+  /* PAGES */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; }
+  .card-sm { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+
+  /* STAT CARDS */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px; position: relative; overflow: hidden; }
+  .stat-card::before { content: ''; position: absolute; top: -20px; right: -20px; width: 80px; height: 80px; border-radius: 50%; opacity: 0.08; }
+  .stat-card.green::before { background: var(--green); }
+  .stat-card.red::before { background: var(--red); }
+  .stat-card.blue::before { background: var(--blue); }
+  .stat-card.purple::before { background: var(--purple); }
+  .stat-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; font-size: 18px; }
+  .stat-icon.green { background: rgba(34,197,94,0.12); }
+  .stat-icon.red { background: rgba(239,68,68,0.12); }
+  .stat-icon.blue { background: rgba(59,130,246,0.12); }
+  .stat-icon.purple { background: rgba(168,85,247,0.12); }
+  .stat-label { font-size: 12px; color: var(--text2); font-weight: 500; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .stat-value { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 700; }
+  .stat-value.green { color: var(--green); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.blue { color: var(--blue); }
+  .stat-value.purple { color: var(--purple); }
+  .stat-change { font-size: 12px; color: var(--text3); margin-top: 4px; }
+
+  /* CHARTS */
+  .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; }
+  .chart-title { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 20px; }
+
+  /* TABLE */
+  .table-container { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .table-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .table-title { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { background: var(--surface2); padding: 12px 24px; text-align: left; font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 14px 24px; font-size: 13.5px; }
+
+  /* BADGES */
+  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+  .badge-pending { background: rgba(234,179,8,0.12); color: var(--yellow); }
+  .badge-progress { background: rgba(59,130,246,0.12); color: var(--blue); }
+  .badge-delivered { background: rgba(34,197,94,0.12); color: var(--green); }
+  .badge-paid { background: rgba(168,85,247,0.12); color: var(--purple); }
+
+  /* BUTTONS */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 9px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { background: var(--surface3); }
+  .btn-success { background: rgba(34,197,94,0.12); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+  .btn-success:hover { background: rgba(34,197,94,0.2); }
+  .btn-danger { background: rgba(239,68,68,0.1); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+  .btn-danger:hover { background: rgba(239,68,68,0.2); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn-icon { padding: 8px; }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 500; display: none; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px; width: 560px; max-width: 95vw; max-height: 85vh; overflow-y: auto; animation: fadeUp 0.3s ease; }
+  .modal-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; margin-bottom: 24px; }
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 28px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-full { grid-column: span 2; }
+  select.form-input { cursor: pointer; }
+
+  /* PROGRESS BAR */
+  .progress-bar { background: var(--surface2); border-radius: 99px; height: 8px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+
+  /* TOAST */
+  #toast { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+  .toast-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 20px; min-width: 280px; display: flex; align-items: center; gap: 12px; animation: slideIn 0.3s ease; box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+  @keyframes slideIn { from { opacity:0; transform: translateX(100%); } to { opacity:1; transform:translateX(0); } }
+  .toast-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 15px; }
+  .toast-success .toast-icon { background: rgba(34,197,94,0.12); }
+  .toast-error .toast-icon { background: rgba(239,68,68,0.12); }
+  .toast-text { font-size: 13px; font-weight: 500; }
+
+  /* GLOBAL LOADING */
+  #appLoading {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 12, 16, 0.72);
+    backdrop-filter: blur(4px);
+    z-index: 2000;
+  }
+  #appLoading.open { display: flex; }
+  .loading-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+  }
+  .loading-spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid rgba(249,115,22,0.22);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 13px; color: var(--text2); font-weight: 500; }
+
+  /* OBJECTIVE CARD */
+  .objective-card { background: linear-gradient(135deg, rgba(249,115,22,0.08), rgba(251,146,60,0.04)); border: 1px solid rgba(249,115,22,0.2); border-radius: var(--radius-lg); padding: 24px; }
+
+  /* SEARCH & FILTER BAR */
+  .filter-bar { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; }
+  .search-input { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; color: var(--text); font-size: 13px; font-family: 'DM Sans', sans-serif; outline: none; width: 260px; }
+  .search-input:focus { border-color: var(--accent); }
+
+  /* LIVREUR PAGE */
+  .delivery-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; margin-bottom: 16px; transition: border-color 0.2s; }
+  .delivery-card:hover { border-color: var(--accent); }
+  .delivery-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+  .client-name { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; }
+  .delivery-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .meta-item { display: flex; flex-direction: column; gap: 3px; }
+  .meta-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; }
+  .meta-value { font-size: 13.5px; font-weight: 500; }
+  .delivery-actions { display: flex; gap: 8px; }
+
+  /* ALERT */
+  .alert { border-radius: 10px; padding: 14px 18px; font-size: 13px; display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .alert-warning { background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.2); color: var(--yellow); }
+  .alert-success { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.2); color: var(--green); }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; background: var(--surface2); border-radius: 10px; padding: 4px; margin-bottom: 20px; width: fit-content; }
+  .tab-btn { padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text2); border: none; background: none; font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+  .tab-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+
+  /* DIVIDER */
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  /* EMPTY STATE */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text2); }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; }
+  .empty-text { font-size: 15px; font-weight: 500; }
+  .empty-sub { font-size: 13px; color: var(--text3); margin-top: 6px; }
+  .ui-fa { font-size: 0.95em; line-height: 1; }
+  .login-logo .ui-fa,
+  .brand-name .ui-fa { margin-right: 8px; }
+  .stat-icon .ui-fa { font-size: 17px; }
+  .empty-icon .ui-fa { font-size: 48px; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo"><i class="fa-solid fa-truck-fast ui-fa"></i> DeliverPro</div>
+    <div class="login-sub">SystÃ¨me de Gestion Livraison & Finance</div>
+    <div class="login-tabs">
+      <div class="login-tab active" onclick="setRole('admin')"><i class="fa-solid fa-user ui-fa"></i> Admin</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" id="loginEmail" type="email" placeholder="admin@deliverpro.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Mot de passe</label>
+      <input class="form-input" id="loginPwd" type="password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢">
+    </div>
+    <button class="btn-login" onclick="doLogin()">Se connecter</button>
+    <div class="login-hint">Desktop: <span>connexion admin uniquement</span><br>Livreur: <span>utiliser l'application mobile</span></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="layout">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-name"><i class="fa-solid fa-truck-fast ui-fa"></i> DeliverPro</div>
+        <div class="brand-role" id="sidebarRole">Administrateur</div>
+      </div>
+      <nav class="sidebar-nav" id="sidebarNav"></nav>
+      <div class="sidebar-footer">
+        <div class="user-card">
+          <div class="user-avatar" id="userAvatar">A</div>
+          <div class="user-info">
+            <div class="user-name" id="userName">Admin</div>
+            <div class="user-role" id="userRoleLabel">Administrateur</div>
+          </div>
+          <button class="btn-logout" onclick="logout()" title="DÃ©connexion">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main">
+      <div class="topbar">
+        <div class="page-title" id="pageTitle">Dashboard</div>
+        <div class="topbar-actions" id="topbarActions"></div>
+      </div>
+      <div class="content" id="pageContent"></div>
+    </main>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+<div id="appLoading">
+  <div class="loading-card">
+    <div class="loading-spinner"></div>
+    <div class="loading-text" id="loadingText">Chargement...</div>
+  </div>
+</div>
+
+<script>
+// ===========================
+// DATA STORE
+// ===========================
+const API_BASE_URL = 'https://gestion-complet.onrender.com';
+const TOKEN_ACCESS_KEY = 'deliverpro_access_token';
+const TOKEN_REFRESH_KEY = 'deliverpro_refresh_token';
+const LOCAL_OVERLAY_KEY = 'deliverpro_local_overlay_v2';
+const CURRENCY_LABEL = 'MGA';
+
+function createEmptyDB() {
+  return {
+    users: [],
+    entreprises: [],
+    commandes: [],
+    transactions: [],
+    objectifs: [],
+    depenses: [],
+  };
+}
+
+function createEmptyLocalOverlay() {
+  return {
+    users: [],
+    entreprises: [],
+    commandes: [],
+    transactions: [],
+    objectifs: [],
+  };
+}
+
+function sanitizeLocalOverlay(rawOverlay = null) {
+  const base = createEmptyLocalOverlay();
+  if (!rawOverlay || typeof rawOverlay !== 'object') return base;
+
+  Object.keys(base).forEach((key) => {
+    base[key] = Array.isArray(rawOverlay[key]) ? rawOverlay[key] : [];
+  });
+  return base;
+}
+
+function compactLocalOverlay(rawOverlay = null) {
+  const source = sanitizeLocalOverlay(rawOverlay);
+  const compacted = createEmptyLocalOverlay();
+  Object.keys(compacted).forEach((key) => {
+    for (const entry of source[key]) {
+      mergeRecordInArray(key, compacted[key], entry);
+    }
+  });
+  return compacted;
+}
+
+function loadLocalOverlay() {
+  try {
+    const raw = localStorage.getItem(LOCAL_OVERLAY_KEY);
+    if (!raw) return createEmptyLocalOverlay();
+    return compactLocalOverlay(JSON.parse(raw));
+  } catch {
+    return createEmptyLocalOverlay();
+  }
+}
+
+function persistLocalOverlay() {
+  try {
+    localStorage.setItem(LOCAL_OVERLAY_KEY, JSON.stringify(LOCAL_OVERLAY));
+  } catch {
+    // Ignore storage failure and continue in memory.
+  }
+}
+
+let DB = createEmptyDB();
+let LOCAL_OVERLAY = loadLocalOverlay();
+
+let currentUser = null;
+let currentRole = 'admin';
+let currentPage = '';
+let navigationRequestId = 0;
+let authState = {
+  access: localStorage.getItem(TOKEN_ACCESS_KEY) || '',
+  refresh: localStorage.getItem(TOKEN_REFRESH_KEY) || '',
+};
+
+const PAGE_TITLES = {
+  dashboard: 'Dashboard Global',
+  commandes: 'Gestion des Commandes',
+  entreprises: 'Gestion des Entreprises',
+  finances: 'Gestion Financiere',
+  objectifs: 'Objectifs & Budget',
+  users: 'Gestion des Utilisateurs',
+  export: 'Export PDF',
+};
+
+function toNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function normalizeEmail(value) {
+  return (value || '').toString().trim().replace(/\s+/g, '').toLowerCase();
+}
+
+function isValidEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizeEmail(value));
+}
+
+function normalizeRole(value, fallback = 'livreur') {
+  const raw = (value || '').toString().trim().toLowerCase();
+  if (!raw) return fallback;
+  if (raw === '1') return 'admin';
+  if (raw === '2') return 'livreur';
+  if (['admin', 'administrateur', 'administrator', 'manager', 'staff'].includes(raw)) return 'admin';
+  if (['livreur', 'courier', 'delivery', 'driver'].includes(raw)) return 'livreur';
+  return raw;
+}
+
+function normalizeTransactionType(value, fallback = 'depense') {
+  const raw = (value || '').toString().trim().toLowerCase();
+  if (!raw) return fallback;
+  if (['revenu', 'income', 'credit', 'gain', 'recette'].includes(raw)) return 'revenu';
+  if (['depense', 'dÃ©pense', 'expense', 'debit', 'charge', 'cout', 'coÃ»t'].includes(raw)) return 'depense';
+  return fallback;
+}
+
+function normalizeStatus(value) {
+  const raw = (value || '').toString().trim().toLowerCase();
+  if (raw === 'livree') return 'livrÃ©e';
+  if (raw === 'payee') return 'payÃ©e';
+  if (raw === 'en_attente') return 'en attente';
+  if (raw === 'en_cours') return 'en cours';
+  return raw || 'en attente';
+}
+
+function toApiStatus(value) {
+  return normalizeStatus(value);
+}
+
+function normalizeList(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+
+  const preferredKeys = ['results', 'users', 'data', 'items', 'livreurs', 'drivers', 'couriers'];
+  const collected = [];
+
+  for (const key of preferredKeys) {
+    const value = payload[key];
+    if (Array.isArray(value)) collected.push(...value);
+  }
+
+  if (collected.length === 0) {
+    for (const value of Object.values(payload)) {
+      if (Array.isArray(value)) {
+        collected.push(...value);
+        continue;
+      }
+      if (!value || typeof value !== 'object') continue;
+      for (const nestedKey of preferredKeys) {
+        const nested = value[nestedKey];
+        if (Array.isArray(nested)) collected.push(...nested);
+      }
+      if (collected.length) continue;
+      for (const nested of Object.values(value)) {
+        if (Array.isArray(nested)) collected.push(...nested);
+      }
+    }
+  }
+
+  if (!collected.length) return [];
+  const objectItems = collected.filter((item) => item && typeof item === 'object');
+  return objectItems.length ? objectItems : collected;
+}
+
+function normalizeId(value) {
+  if (value == null || value === '') return null;
+  if (typeof value === 'object') {
+    return normalizeId(value.id ?? value.pk ?? null);
+  }
+
+  const raw = String(value).trim();
+  if (!raw) return null;
+  if (/^-?\d+$/.test(raw)) return Number(raw);
+  return raw;
+}
+
+function jsArg(value) {
+  return JSON.stringify(value == null ? null : value);
+}
+
+function asObject(raw) {
+  return raw && typeof raw === 'object' ? raw : {};
+}
+
+function normalizeLooseText(value) {
+  return (value || '').toString().trim().toLowerCase();
+}
+
+function itemFingerprint(rawItem = null) {
+  if (rawItem == null) return '';
+  if (typeof rawItem !== 'object') return String(rawItem);
+
+  const idCandidate = normalizeId(
+    rawItem.id ??
+    rawItem.pk ??
+    rawItem.user_id ??
+    rawItem.entreprise_id ??
+    rawItem.commande_id ??
+    rawItem.transaction_id ??
+    null
+  );
+  if (idCandidate != null) return `id:${String(idCandidate)}`;
+
+  const label = normalizeLooseText(
+    rawItem.email ??
+    rawItem.nom ??
+    rawItem.name ??
+    rawItem.client_nom ??
+    rawItem.label ??
+    rawItem.title ??
+    ''
+  );
+  const date = (rawItem.date || rawItem.created_at || rawItem.updated_at || '').toString().slice(0, 10);
+  const amount = toNumber(rawItem.montant ?? rawItem.prix ?? rawItem.depense ?? rawItem.total ?? 0);
+  return `v:${label}|d:${date}|a:${amount}`;
+}
+
+function chunkFingerprint(chunk = []) {
+  if (!Array.isArray(chunk) || chunk.length === 0) return '';
+  const head = chunk.slice(0, 5).map((item) => itemFingerprint(item)).join(',');
+  const tail = chunk.slice(-5).map((item) => itemFingerprint(item)).join(',');
+  return `${chunk.length}|${head}|${tail}`;
+}
+
+function mapUser(raw = {}) {
+  const root = asObject(raw);
+  const source = (root.user && typeof root.user === 'object') ? root.user : root;
+  const inferredAdmin = source.is_staff === true || source.is_superuser === true || source.admin === true;
+  const inferredLivreur = source.is_livreur === true || source.is_driver === true || source.delivery === true;
+  const fallbackRole = inferredAdmin ? 'admin' : 'livreur';
+  const roleValue = source.role
+    ?? source.user_role
+    ?? source.type
+    ?? source.role_id
+    ?? source.user_type
+    ?? source?.profile?.role
+    ?? (inferredLivreur ? 'livreur' : '');
+
+  return {
+    id: normalizeId(source.id ?? source.user_id ?? source.pk ?? null),
+    nom: source.nom || source.name || source.username || '',
+    email: source.email || '',
+    role: normalizeRole(roleValue, fallbackRole),
+    actif: source.actif !== false && source.is_active !== false,
+    telephone: source.telephone || source.phone || '',
+  };
+}
+
+function mergeUserInStore(rawUser = null) {
+  const mapped = mapUser(rawUser || {});
+  if (mapped.id == null && !mapped.email) return;
+
+  const mappedEmail = normalizeEmail(mapped.email);
+  const idx = DB.users.findIndex((u) => {
+    const sameId = mapped.id != null && String(u.id) === String(mapped.id);
+    const sameEmail = mappedEmail && normalizeEmail(u.email) === mappedEmail;
+    return sameId || sameEmail;
+  });
+
+  if (idx >= 0) {
+    const existing = DB.users[idx];
+    DB.users[idx] = {
+      ...existing,
+      ...mapped,
+      id: resolvePreferredUserId(existing.id, mapped.id),
+    };
+    return;
+  }
+
+  DB.users.unshift(mapped);
+}
+
+function hasUserByEmail(email) {
+  const target = normalizeEmail(email);
+  if (!target) return false;
+  return DB.users.some((u) => normalizeEmail(u.email) === target);
+}
+
+function isPersistedUserId(value) {
+  if (value == null) return false;
+  return /^\d+$/.test(String(value));
+}
+
+function resolvePreferredUserId(existingId, incomingId) {
+  const normalizedExisting = normalizeId(existingId);
+  const normalizedIncoming = normalizeId(incomingId);
+
+  if (isPersistedUserId(normalizedIncoming)) return normalizedIncoming;
+  if (isPersistedUserId(normalizedExisting)) return normalizedExisting;
+  return normalizedIncoming != null ? normalizedIncoming : normalizedExisting;
+}
+
+function isLocalOverlayId(value) {
+  if (value == null) return false;
+  return String(value).startsWith('local-');
+}
+
+function mapEntreprise(raw = {}) {
+  const source = asObject(raw);
+  return {
+    id: normalizeId(source.id),
+    nom: source.nom || '',
+    adresse: source.adresse || '',
+    telephone: source.telephone || '',
+    dateCreation: source.date_creation || source.dateCreation || '',
+  };
+}
+
+function pickId(value) {
+  return normalizeId(value);
+}
+
+function mapCommande(raw = {}) {
+  const source = asObject(raw);
+  return {
+    id: normalizeId(source.id),
+    entrepriseId: pickId(source.entreprise_id ?? source.entrepriseId ?? source.entreprise),
+    livreurId: pickId(source.livreur_id ?? source.livreurId ?? source.livreur),
+    clientNom: source.client_nom || source.clientNom || '',
+    adresse: source.adresse || '',
+    telephone: source.telephone || '',
+    prix: toNumber(source.prix),
+    coutLivraison: toNumber(source.cout_livraison ?? source.coutLivraison),
+    depense: toNumber(source.depense),
+    statut: normalizeStatus(source.statut),
+    date: (source.date || new Date().toISOString().split('T')[0]).toString().slice(0, 10),
+    datePaiement: source.date_paiement || source.datePaiement || null,
+  };
+}
+
+function mapTransaction(raw = {}) {
+  const source = asObject(raw);
+  return {
+    id: normalizeId(source.id),
+    type: normalizeTransactionType(source.type),
+    montant: toNumber(source.montant),
+    label: source.label || '',
+    commandeId: pickId(source.commande_id ?? source.commandeId ?? source.commande),
+    entrepriseId: pickId(source.entreprise_id ?? source.entrepriseId ?? source.entreprise),
+    date: (source.date || new Date().toISOString().split('T')[0]).toString().slice(0, 10),
+  };
+}
+
+function mapObjectif(raw = {}) {
+  const source = asObject(raw);
+  return {
+    id: normalizeId(source.id),
+    montant: toNumber(source.montant),
+    periode: source.periode || 'mensuel',
+    type: source.type || 'revenu',
+    label: source.label || `Objectif ${source.type || ''}`.trim(),
+  };
+}
+
+function safeMapList(list = [], mapper) {
+  const output = [];
+  for (const item of list) {
+    try {
+      const mapped = mapper(item);
+      if (mapped && typeof mapped === 'object') output.push(mapped);
+    } catch {
+      // Skip malformed API item instead of breaking the whole page render.
+    }
+  }
+  return output;
+}
+
+function transactionSnapshotKey(transaction = {}) {
+  const mapped = mapTransaction(transaction);
+  const type = normalizeTransactionType(mapped.type);
+  const montant = toNumber(mapped.montant);
+  const label = normalizeLookupValue(mapped.label);
+  const entrepriseId = mapped.entrepriseId != null ? String(mapped.entrepriseId) : '';
+  const date = (mapped.date || '').toString().slice(0, 10);
+  return `${type}|${montant}|${label}|${entrepriseId}|${date}`;
+}
+
+function mergeTransactionInStore(rawTransaction = null) {
+  const mapped = mapTransaction(rawTransaction || {});
+  if (mapped.id == null && !mapped.label) return;
+
+  const snapshot = transactionSnapshotKey(mapped);
+  const idx = DB.transactions.findIndex((existing) => {
+    const sameId = mapped.id != null && String(existing.id) === String(mapped.id);
+    const sameSnapshot = snapshot && transactionSnapshotKey(existing) === snapshot;
+    return sameId || sameSnapshot;
+  });
+
+  if (idx >= 0) {
+    const existing = DB.transactions[idx];
+    DB.transactions[idx] = {
+      ...existing,
+      ...mapped,
+      id: resolvePreferredUserId(existing.id, mapped.id),
+    };
+    return;
+  }
+
+  DB.transactions.push(mapped);
+}
+
+function hasTransactionBySnapshot(rawTransaction = null) {
+  const snapshot = transactionSnapshotKey(rawTransaction || {});
+  if (!snapshot) return false;
+  return DB.transactions.some((existing) => transactionSnapshotKey(existing) === snapshot);
+}
+
+function userSnapshotKey(user = {}) {
+  const mapped = mapUser(user);
+  if (mapped.id != null && !isLocalOverlayId(mapped.id)) return `id:${String(mapped.id)}`;
+  const email = normalizeEmail(mapped.email);
+  if (email) return `email:${email}`;
+  const nom = normalizeLookupValue(mapped.nom);
+  return nom ? `nom:${nom}` : '';
+}
+
+function entrepriseSnapshotKey(entreprise = {}) {
+  const mapped = mapEntreprise(entreprise);
+  if (mapped.id != null && !isLocalOverlayId(mapped.id)) return `id:${String(mapped.id)}`;
+  const nom = normalizeLookupValue(mapped.nom);
+  if (!nom) return '';
+  const adresse = normalizeLookupValue(mapped.adresse);
+  const telephone = normalizeLookupValue(mapped.telephone);
+  return `nom:${nom}|adr:${adresse}|tel:${telephone}`;
+}
+
+function commandeSnapshotKey(commande = {}) {
+  const mapped = mapCommande(commande);
+  if (mapped.id != null && !isLocalOverlayId(mapped.id)) return `id:${String(mapped.id)}`;
+  const client = normalizeLookupValue(mapped.clientNom);
+  if (!client) return '';
+  const entrepriseId = mapped.entrepriseId != null ? String(mapped.entrepriseId) : '';
+  const livreurId = mapped.livreurId != null ? String(mapped.livreurId) : '';
+  const date = (mapped.date || '').toString().slice(0, 10);
+  const prix = toNumber(mapped.prix);
+  return `client:${client}|ent:${entrepriseId}|liv:${livreurId}|date:${date}|prix:${prix}`;
+}
+
+function objectifSnapshotKey(objectif = {}) {
+  const mapped = mapObjectif(objectif);
+  if (mapped.id != null && !isLocalOverlayId(mapped.id)) return `id:${String(mapped.id)}`;
+  const type = normalizeTransactionType(mapped.type, 'revenu');
+  const montant = toNumber(mapped.montant);
+  const periode = normalizeLookupValue(mapped.periode);
+  const label = normalizeLookupValue(mapped.label);
+  return `type:${type}|montant:${montant}|periode:${periode}|label:${label}`;
+}
+
+function mapRecordForCollection(collectionKey, rawRecord = null) {
+  const source = rawRecord || {};
+  switch (collectionKey) {
+    case 'users':
+      return mapUser(source);
+    case 'entreprises':
+      return mapEntreprise(source);
+    case 'commandes':
+      return mapCommande(source);
+    case 'transactions':
+      return mapTransaction(source);
+    case 'objectifs':
+      return mapObjectif(source);
+    default:
+      return source;
+  }
+}
+
+function snapshotKeyForCollection(collectionKey, rawRecord = null) {
+  switch (collectionKey) {
+    case 'users':
+      return userSnapshotKey(rawRecord || {});
+    case 'entreprises':
+      return entrepriseSnapshotKey(rawRecord || {});
+    case 'commandes':
+      return commandeSnapshotKey(rawRecord || {});
+    case 'transactions':
+      return transactionSnapshotKey(rawRecord || {});
+    case 'objectifs':
+      return objectifSnapshotKey(rawRecord || {});
+    default:
+      return '';
+  }
+}
+
+function recordExistsInArray(collectionKey, targetArray = [], rawRecord = null) {
+  const mapped = mapRecordForCollection(collectionKey, rawRecord);
+  const mappedId = normalizeId(mapped?.id);
+  const snapshot = snapshotKeyForCollection(collectionKey, mapped);
+  if (mappedId == null && !snapshot) return false;
+
+  return targetArray.some((entry) => {
+    const mappedEntry = mapRecordForCollection(collectionKey, entry);
+    const entryId = normalizeId(mappedEntry?.id);
+    const sameId = mappedId != null && entryId != null && String(mappedId) === String(entryId);
+    if (sameId) return true;
+    if (!snapshot) return false;
+    const allowSnapshotMatch = (
+      mappedId == null ||
+      entryId == null ||
+      isLocalOverlayId(mappedId) ||
+      isLocalOverlayId(entryId)
+    );
+    if (!allowSnapshotMatch) return false;
+    return snapshotKeyForCollection(collectionKey, mappedEntry) === snapshot;
+  });
+}
+
+function mergeRecordInArray(collectionKey, targetArray = [], rawRecord = null) {
+  const mapped = mapRecordForCollection(collectionKey, rawRecord);
+  const mappedId = normalizeId(mapped?.id);
+  const snapshot = snapshotKeyForCollection(collectionKey, mapped);
+  if (mappedId == null && !snapshot) return;
+
+  const idx = targetArray.findIndex((entry) => {
+    const mappedEntry = mapRecordForCollection(collectionKey, entry);
+    const entryId = normalizeId(mappedEntry?.id);
+    const sameId = mappedId != null && entryId != null && String(mappedId) === String(entryId);
+    if (sameId) return true;
+    if (!snapshot) return false;
+    const allowSnapshotMatch = (
+      mappedId == null ||
+      entryId == null ||
+      isLocalOverlayId(mappedId) ||
+      isLocalOverlayId(entryId)
+    );
+    if (!allowSnapshotMatch) return false;
+    return snapshotKeyForCollection(collectionKey, mappedEntry) === snapshot;
+  });
+
+  if (idx >= 0) {
+    const existing = mapRecordForCollection(collectionKey, targetArray[idx]);
+    targetArray[idx] = {
+      ...existing,
+      ...mapped,
+      id: resolvePreferredUserId(existing.id, mapped.id),
+    };
+    return;
+  }
+
+  targetArray.push(mapped);
+}
+
+function mergeRecordInStore(collectionKey, rawRecord = null) {
+  if (!Object.prototype.hasOwnProperty.call(DB, collectionKey)) return;
+  if (!Array.isArray(DB[collectionKey])) DB[collectionKey] = [];
+  mergeRecordInArray(collectionKey, DB[collectionKey], rawRecord);
+}
+
+function addOverlayRecord(collectionKey, rawRecord = null) {
+  if (!Object.prototype.hasOwnProperty.call(LOCAL_OVERLAY, collectionKey)) return;
+  mergeRecordInArray(collectionKey, LOCAL_OVERLAY[collectionKey], rawRecord);
+  persistLocalOverlay();
+}
+
+function removeOverlayRecord(collectionKey, rawRecord = null) {
+  if (!Object.prototype.hasOwnProperty.call(LOCAL_OVERLAY, collectionKey)) return;
+  const before = LOCAL_OVERLAY[collectionKey] || [];
+  if (!before.length) return;
+
+  const mapped = mapRecordForCollection(collectionKey, rawRecord);
+  const mappedId = normalizeId(mapped?.id);
+  const snapshot = snapshotKeyForCollection(collectionKey, mapped);
+  if (mappedId == null && !snapshot) return;
+
+  const filtered = before.filter((entry) => {
+    const mappedEntry = mapRecordForCollection(collectionKey, entry);
+    const entryId = normalizeId(mappedEntry?.id);
+    const sameId = mappedId != null && entryId != null && String(mappedId) === String(entryId);
+    const allowSnapshotMatch = (
+      snapshot &&
+      (mappedId == null || entryId == null || isLocalOverlayId(mappedId) || isLocalOverlayId(entryId))
+    );
+    const sameSnapshot = allowSnapshotMatch && snapshotKeyForCollection(collectionKey, mappedEntry) === snapshot;
+    return !(sameId || sameSnapshot);
+  });
+
+  if (filtered.length !== before.length) {
+    LOCAL_OVERLAY[collectionKey] = filtered;
+    persistLocalOverlay();
+  }
+}
+
+function applyOverlayToCollection(collectionKey) {
+  if (!Object.prototype.hasOwnProperty.call(LOCAL_OVERLAY, collectionKey)) return false;
+  const overlayItems = LOCAL_OVERLAY[collectionKey] || [];
+  if (!overlayItems.length) return false;
+
+  if (!Array.isArray(DB[collectionKey])) DB[collectionKey] = [];
+  const remoteOnlyItems = DB[collectionKey].slice();
+  const stillPending = [];
+
+  for (const overlayItem of overlayItems) {
+    if (recordExistsInArray(collectionKey, remoteOnlyItems, overlayItem)) {
+      continue;
+    }
+    mergeRecordInArray(collectionKey, DB[collectionKey], overlayItem);
+    stillPending.push(overlayItem);
+  }
+
+  if (stillPending.length !== overlayItems.length) {
+    LOCAL_OVERLAY[collectionKey] = stillPending;
+    return true;
+  }
+  return false;
+}
+
+function buildCommandePayload(data) {
+  return {
+    entreprise_id: data.entrepriseId,
+    livreur_id: data.livreurId ?? null,
+    client_nom: data.clientNom,
+    adresse: data.adresse,
+    telephone: data.telephone,
+    prix: data.prix,
+    cout_livraison: data.coutLivraison,
+    depense: data.depense,
+    statut: toApiStatus(data.statut),
+    date: data.date,
+  };
+}
+
+function buildEntreprisePayload(data) {
+  return { nom: data.nom, adresse: data.adresse, telephone: data.telephone };
+}
+
+function normalizeLookupValue(value) {
+  return (value || '').toString().trim().toLowerCase();
+}
+
+function matchesEntrepriseSnapshot(entreprise, snapshot, id = null) {
+  if (!entreprise) return false;
+  if (id != null && String(entreprise.id) === String(id)) return true;
+
+  const nom = normalizeLookupValue(snapshot?.nom);
+  const adresse = normalizeLookupValue(snapshot?.adresse);
+  const telephone = normalizeLookupValue(snapshot?.telephone);
+
+  if (!nom) return false;
+  if (normalizeLookupValue(entreprise.nom) !== nom) return false;
+  if (adresse && normalizeLookupValue(entreprise.adresse) !== adresse) return false;
+  if (telephone && normalizeLookupValue(entreprise.telephone) !== telephone) return false;
+  return true;
+}
+
+async function reloadEntreprisesOnly() {
+  await loadRemoteData(['entreprises']);
+}
+
+async function recoverEntrepriseWrite(data, id = null) {
+  await reloadEntreprisesOnly();
+  return DB.entreprises.some((ent) => matchesEntrepriseSnapshot(ent, data, id));
+}
+function buildUserPayload(data) {
+  return {
+    nom: data.nom,
+    email: data.email,
+    password: data.password,
+    telephone: data.telephone || '',
+    role: normalizeRole(data.role || 'livreur'),
+    actif: data.actif !== false,
+  };
+}
+
+function buildLivreurPayload(data) {
+  return buildUserPayload({ ...data, role: 'livreur' });
+}
+
+function dedupeUsers(users = []) {
+  const seen = new Set();
+  const output = [];
+  for (const user of users) {
+    const idKey = user?.id != null ? `id:${String(user.id)}` : '';
+    const emailValue = normalizeEmail(user?.email || '');
+    const emailKey = emailValue ? `email:${emailValue}` : '';
+    const key = idKey || emailKey;
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    output.push(user);
+  }
+  return output;
+}
+
+async function fetchAdditionalLivreurs() {
+  const candidatePaths = [
+    '/api/users/?role=livreur',
+    '/api/users/?type=livreur',
+    '/api/livreurs/',
+    '/api/drivers/',
+    '/api/couriers/',
+  ];
+
+  for (const path of candidatePaths) {
+    try {
+      const payload = await fetchCollection(path, 20);
+      const mapped = safeMapList(payload, mapUser).filter((u) => normalizeRole(u.role) === 'livreur');
+      if (mapped.length) return mapped;
+    } catch {
+      // Ignore candidate failure and continue with next fallback path.
+    }
+  }
+  return [];
+}
+function persistTokens() {
+  if (authState.access) localStorage.setItem(TOKEN_ACCESS_KEY, authState.access);
+  else localStorage.removeItem(TOKEN_ACCESS_KEY);
+  if (authState.refresh) localStorage.setItem(TOKEN_REFRESH_KEY, authState.refresh);
+  else localStorage.removeItem(TOKEN_REFRESH_KEY);
+}
+
+function clearTokens() {
+  authState = { access: '', refresh: '' };
+  persistTokens();
+}
+
+function resetRuntimeState() {
+  DB = createEmptyDB();
+  currentPage = '';
+  navigationRequestId = 0;
+}
+
+function decodeJwtPayload(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length < 2) return null;
+  try {
+    let base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    while (base64.length % 4 !== 0) base64 += '=';
+    const json = atob(base64);
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
+function buildFallbackUser(loginPayload = null, emailHint = '') {
+  const payloadUser = loginPayload?.user || loginPayload?.data?.user || null;
+  const claims = decodeJwtPayload(authState.access) || {};
+  const idFromClaims = claims.user_id ?? claims.id ?? claims.sub ?? null;
+  const numericId = Number(idFromClaims);
+
+  const fallback = mapUser({
+    id: payloadUser?.id ?? payloadUser?.user_id ?? (Number.isFinite(numericId) ? numericId : idFromClaims),
+    nom: payloadUser?.nom || payloadUser?.name || claims.nom || claims.name || claims.username || emailHint.split('@')[0] || 'Utilisateur',
+    email: payloadUser?.email || claims.email || emailHint || '',
+    role: payloadUser?.role || claims.role || currentRole || 'livreur',
+    actif: payloadUser?.actif !== false,
+    telephone: payloadUser?.telephone || claims.telephone || '',
+  });
+
+  if (!fallback.email && !fallback.id) return null;
+  return fallback;
+}
+
+async function resolveCurrentUser(loginPayload = null, emailHint = '') {
+  try {
+    const me = await apiRequest('/api/auth/me/', { retry: true });
+    return mapUser(me);
+  } catch (error) {
+    const fallback = buildFallbackUser(loginPayload, emailHint);
+    if (fallback) return fallback;
+    throw error;
+  }
+}
+
+function extractErrorMessage(payload, fallback = 'RequÃªte API Ã©chouÃ©e') {
+  if (!payload) return fallback;
+  if (typeof payload === 'string') return payload;
+  if (payload.detail) return payload.detail;
+  if (payload.non_field_errors && payload.non_field_errors.length) return payload.non_field_errors[0];
+  const firstKey = Object.keys(payload)[0];
+  if (!firstKey) return fallback;
+  const firstValue = payload[firstKey];
+  if (Array.isArray(firstValue) && firstValue.length) return firstValue[0];
+  if (typeof firstValue === 'string') return firstValue;
+  return fallback;
+}
+
+class ApiHttpError extends Error {
+  constructor(message, status, path, payload) {
+    super(message);
+    this.name = 'ApiHttpError';
+    this.status = status;
+    this.path = path;
+    this.payload = payload;
+  }
+}
+
+function setAppLoading(isLoading, label = 'Chargement...') {
+  const overlay = document.getElementById('appLoading');
+  const text = document.getElementById('loadingText');
+  if (!overlay || !text) return;
+  text.textContent = label;
+  overlay.classList.toggle('open', !!isLoading);
+}
+
+function getPageTitle(page) {
+  return PAGE_TITLES[page] || page || 'Page';
+}
+
+function getStatusMessage(status, pageTitle) {
+  if (status === 401) return `Session expiree pour ${pageTitle}. Reconnecte-toi.`;
+  if (status === 403) return `Acces refuse pour ${pageTitle}.`;
+  if (status >= 500) return `Erreur serveur (${status}) sur ${pageTitle}.`;
+  if (status > 0) return `Erreur HTTP ${status} sur ${pageTitle}.`;
+  return `Erreur reseau sur ${pageTitle}.`;
+}
+
+function renderPageError(page, error) {
+  const title = getPageTitle(page);
+  const status = error?.status || 0;
+  const statusLabel = status ? `Erreur ${status}` : 'Erreur reseau';
+  const reason = getStatusMessage(status, title);
+  const details = error?.message ? `${error.message}` : 'Aucune information supplementaire.';
+  document.getElementById('pageContent').innerHTML = `
+    <div class="card" style="max-width:780px">
+      <div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation ui-fa"></i> ${statusLabel}</div>
+      <div style="font-family:Syne,sans-serif;font-size:18px;font-weight:700;margin-bottom:8px">${title}</div>
+      <div style="color:var(--text2);margin-bottom:8px">${reason}</div>
+      <div style="color:var(--text3);font-size:13px;margin-bottom:18px">${details}</div>
+      <button class="btn btn-primary" onclick="navigateTo('${page}')"><i class="fa-solid fa-rotate-right ui-fa"></i> Reessayer</button>
+    </div>
+  `;
+}
+
+async function handleApiError(error, { page = currentPage, toast = true, inline = false } = {}) {
+  const status = Number(error?.status || 0);
+  const pageTitle = getPageTitle(page);
+  const msg = getStatusMessage(status, pageTitle);
+
+  if (status === 401) {
+    if (toast) showToast(msg, 'error');
+    await logout();
+    return;
+  }
+
+  if (toast) showToast(`${msg}${error?.message ? ` ${error.message}` : ''}`, 'error');
+  if (inline) renderPageError(page, error);
+}
+
+async function transportRequest({ url, method = 'GET', headers = {}, body }) {
+  if (window.desktopAPI && typeof window.desktopAPI.request === 'function') {
+    return window.desktopAPI.request({ url, method, headers, body });
+  }
+  const response = await fetch(url, { method, headers, body });
+  const text = await response.text();
+  let data = null;
+  if (text) {
+    try { data = JSON.parse(text); } catch { data = text; }
+  }
+  return { ok: response.ok, status: response.status, data, text };
+}
+
+async function refreshAccessToken() {
+  if (!authState.refresh) return false;
+  const response = await transportRequest({
+    url: `${API_BASE_URL}/api/auth/refresh/`,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ refresh: authState.refresh }),
+  });
+  if (!response.ok) return false;
+  const nextAccess = response.data?.access || response.data?.token || response.data?.access_token || '';
+  if (!nextAccess) return false;
+  authState.access = nextAccess;
+  persistTokens();
+  return true;
+}
+
+async function apiRequest(path, { method = 'GET', body = null, auth = true, retry = true } = {}) {
+  const headers = { Accept: 'application/json' };
+  if (body !== null) headers['Content-Type'] = 'application/json';
+  if (auth && authState.access) headers.Authorization = `Bearer ${authState.access}`;
+  const targetUrl = /^https?:\/\//i.test(path) ? path : `${API_BASE_URL}${path}`;
+  const response = await transportRequest({
+    url: targetUrl,
+    method,
+    headers,
+    body: body === null ? undefined : JSON.stringify(body),
+  });
+
+  if (response.status === 401 && auth && retry && authState.refresh) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      return apiRequest(path, { method, body, auth, retry: false });
+    }
+  }
+
+  if (!response.ok) {
+    throw new ApiHttpError(extractErrorMessage(response.data), response.status, path, response.data);
+  }
+  return response.data;
+}
+
+const DATASET_CONFIG = {
+  users: { path: '/api/users/', mapper: mapUser },
+  entreprises: { path: '/api/entreprises/', mapper: mapEntreprise },
+  commandes: { path: '/api/commandes/', mapper: mapCommande },
+  transactions: { path: '/api/transactions/', mapper: mapTransaction },
+  objectifs: { path: '/api/objectifs/', mapper: mapObjectif },
+};
+
+function getDataKeysForPage(page) {
+  const byPage = {
+    dashboard: ['entreprises', 'commandes', 'transactions'],
+    commandes: ['commandes', 'entreprises', 'users'],
+    entreprises: ['entreprises', 'commandes', 'transactions'],
+    finances: ['transactions', 'entreprises'],
+    objectifs: ['objectifs', 'transactions'],
+    users: ['users'],
+    export: ['entreprises', 'users', 'commandes', 'transactions'],
+  };
+  return byPage[page] || ['entreprises', 'commandes', 'transactions'];
+}
+
+function normalizeApiUrl(value) {
+  if (!value || typeof value !== 'string') return null;
+
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const parsed = new URL(value);
+      const apiBase = new URL(API_BASE_URL);
+      if (parsed.hostname === apiBase.hostname) return parsed.toString();
+      if (parsed.pathname.startsWith('/api/')) return `${API_BASE_URL}${parsed.pathname}${parsed.search}`;
+      return parsed.toString();
+    } catch {
+      return null;
+    }
+  }
+
+  if (value.startsWith('/')) return value;
+  try {
+    return new URL(value, API_BASE_URL).toString();
+  } catch {
+    return null;
+  }
+}
+
+function buildPagePath(pathOrUrl, pageNumber) {
+  try {
+    const isAbsolute = /^https?:\/\//i.test(pathOrUrl);
+    const url = isAbsolute ? new URL(pathOrUrl) : new URL(pathOrUrl, API_BASE_URL);
+    url.searchParams.set('page', String(pageNumber));
+    return isAbsolute ? url.toString() : `${url.pathname}${url.search}`;
+  } catch {
+    return null;
+  }
+}
+
+function getNextPagePath(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const candidates = [
+    payload.next,
+    payload.next_page_url,
+    payload.next_url,
+    payload.nextPageUrl,
+    payload.nextPageURL,
+    payload.next_page,
+    payload.nextPage,
+    payload?.links?.next_url,
+    payload?.links?.next?.href,
+    payload?.links?.next,
+    payload?.pagination?.links?.next,
+    payload?.pagination?.nextPage,
+    payload?.pagination?.next_page,
+    payload?.pagination?.next,
+    payload?.pagination?.next_url,
+    payload?.meta?.links?.next,
+    payload?.meta?.nextPage,
+    payload?.meta?.next_page,
+    payload?.meta?.next,
+  ];
+
+  for (const nextRaw of candidates) {
+    const normalized = normalizeApiUrl(nextRaw);
+    if (normalized) return normalized;
+  }
+
+  return null;
+}
+
+async function fetchCollection(path, maxPages = 200) {
+  const items = [];
+  let nextPath = path;
+  const visited = new Set();
+  const seenChunkFingerprints = new Set();
+
+  for (let page = 0; page < maxPages && nextPath; page++) {
+    const requestPath = normalizeApiUrl(nextPath) || nextPath;
+    const targetUrl = /^https?:\/\//i.test(requestPath) ? requestPath : `${API_BASE_URL}${requestPath}`;
+    if (visited.has(targetUrl)) break;
+    visited.add(targetUrl);
+
+    const payload = await apiRequest(requestPath);
+    const chunk = normalizeList(payload);
+
+    const pageFingerprint = chunkFingerprint(chunk);
+    if (pageFingerprint) {
+      if (seenChunkFingerprints.has(pageFingerprint)) break;
+      seenChunkFingerprints.add(pageFingerprint);
+    }
+
+    if (chunk.length) items.push(...chunk);
+
+    const explicitNext = getNextPagePath(payload);
+    if (explicitNext) {
+      nextPath = explicitNext;
+      continue;
+    }
+
+    const totalCount = Number(
+      payload?.count ??
+      payload?.total ??
+      payload?.total_count ??
+      payload?.totalCount ??
+      payload?.pagination?.count ??
+      payload?.pagination?.total ??
+      payload?.pagination?.total_count ??
+      payload?.pagination?.totalCount ??
+      payload?.meta?.count ??
+      payload?.meta?.total ??
+      payload?.meta?.total_count ??
+      payload?.meta?.totalCount ??
+      NaN
+    );
+
+    const totalPages = Number(
+      payload?.total_pages ??
+      payload?.totalPages ??
+      payload?.last_page ??
+      payload?.lastPage ??
+      payload?.pages ??
+      payload?.pagination?.total_pages ??
+      payload?.pagination?.totalPages ??
+      payload?.pagination?.last_page ??
+      payload?.pagination?.lastPage ??
+      payload?.pagination?.pages ??
+      payload?.meta?.total_pages ??
+      payload?.meta?.totalPages ??
+      payload?.meta?.last_page ??
+      payload?.meta?.lastPage ??
+      payload?.meta?.pages ??
+      NaN
+    );
+
+    const currentPage = Number(
+      payload?.page ??
+      payload?.current_page ??
+      payload?.currentPage ??
+      payload?.pagination?.page ??
+      payload?.pagination?.current_page ??
+      payload?.pagination?.currentPage ??
+      payload?.meta?.page ??
+      payload?.meta?.current_page ??
+      payload?.meta?.currentPage ??
+      (() => {
+        try {
+          const parsed = new URL(targetUrl);
+          return Number(parsed.searchParams.get('page') || 1);
+        } catch {
+          return 1;
+        }
+      })()
+    );
+
+    const hasNextFlag = (
+      payload?.has_next ??
+      payload?.hasNext ??
+      payload?.pagination?.has_next ??
+      payload?.pagination?.hasNext ??
+      payload?.meta?.has_next ??
+      payload?.meta?.hasNext ??
+      false
+    ) === true;
+
+    const nextPageNumber = Number(
+      payload?.next_page ??
+      payload?.nextPage ??
+      payload?.pagination?.next_page ??
+      payload?.pagination?.nextPage ??
+      payload?.meta?.next_page ??
+      payload?.meta?.nextPage ??
+      NaN
+    );
+
+    const hasPaginationMetadata =
+      Number.isFinite(totalCount) ||
+      Number.isFinite(totalPages) ||
+      Number.isFinite(nextPageNumber) ||
+      hasNextFlag;
+
+    let manualPageNumber = null;
+
+    if (Number.isFinite(nextPageNumber) && Number.isFinite(currentPage) && nextPageNumber > currentPage) {
+      manualPageNumber = nextPageNumber;
+    } else if (hasNextFlag && Number.isFinite(currentPage)) {
+      manualPageNumber = currentPage + 1;
+    } else if (Number.isFinite(totalPages) && Number.isFinite(currentPage) && currentPage < totalPages) {
+      manualPageNumber = currentPage + 1;
+    } else if (Number.isFinite(totalCount) && chunk.length > 0 && items.length < totalCount) {
+      manualPageNumber = Number.isFinite(currentPage) ? currentPage + 1 : page + 2;
+    } else if (!hasPaginationMetadata && chunk.length > 0) {
+      // Blind pagination fallback for APIs that paginate but omit next/count metadata.
+      manualPageNumber = Number.isFinite(currentPage) ? currentPage + 1 : page + 2;
+    }
+
+    if (manualPageNumber != null) {
+      const manualNext = buildPagePath(requestPath, manualPageNumber);
+      if (manualNext) {
+        nextPath = manualNext;
+        continue;
+      }
+    }
+
+    break;
+  }
+
+  return items;
+}
+async function loadRemoteData(keys = null) {
+  const wantedKeys = [...new Set((keys || getDataKeysForPage(currentPage || 'dashboard')).filter(k => DATASET_CONFIG[k]))];
+  const result = await Promise.all(
+    wantedKeys.map(async (key) => {
+      const config = DATASET_CONFIG[key];
+      const payload = await fetchCollection(config.path);
+      let mapped = safeMapList(payload, config.mapper);
+
+      if (key === 'users') {
+        mapped = dedupeUsers(mapped);
+
+        const hasLivreur = mapped.some((u) => normalizeRole(u.role) === 'livreur');
+        if (!hasLivreur) {
+          const extraLivreurs = await fetchAdditionalLivreurs();
+          if (extraLivreurs.length) mapped = dedupeUsers([...mapped, ...extraLivreurs]);
+        }
+      }
+
+      return [key, mapped];
+    })
+  );
+
+  result.forEach(([key, value]) => {
+    DB[key] = value;
+  });
+
+  let overlayChanged = false;
+  for (const key of wantedKeys) {
+    const changed = applyOverlayToCollection(key);
+    if (changed) overlayChanged = true;
+  }
+  if (overlayChanged) persistLocalOverlay();
+
+  if (currentUser && !DB.users.find(u => u.id === currentUser.id)) {
+    DB.users.push(currentUser);
+  }
+}
+
+function showAppLayout() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+}
+
+function showLoginLayout() {
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+}
+
+// ===========================
+// AUTH
+// ===========================
+function setRole(role) {
+  currentRole = 'admin';
+  document.querySelectorAll('.login-tab').forEach((t) => t.classList.add('active'));
+}
+
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pwd = document.getElementById('loginPwd').value;
+  if (!email || !pwd) {
+    showToast('Email et mot de passe requis', 'error');
+    return;
+  }
+
+  setAppLoading(true, 'Connexion en cours...');
+  try {
+    resetRuntimeState();
+    const payload = await apiRequest('/api/auth/login/', {
+      method: 'POST',
+      body: { email, password: pwd },
+      auth: false,
+      retry: false,
+    });
+
+    authState.access = payload?.access || payload?.token || payload?.access_token || '';
+    authState.refresh = payload?.refresh || payload?.refresh_token || '';
+    persistTokens();
+
+    if (!authState.access) {
+      throw new Error('Token d acces manquant dans la reponse login');
+    }
+
+    currentUser = await resolveCurrentUser(payload, email);
+    currentUser.role = normalizeRole(currentUser.role, 'admin');
+    if (currentUser.role !== 'admin') {
+      throw new Error('Compte livreur indisponible sur desktop. Utilise l application mobile.');
+    }
+
+    showAppLayout();
+    initApp('dashboard');
+    showToast(`Bienvenue, ${currentUser.nom || 'utilisateur'} !`, 'success');
+  } catch (error) {
+    clearTokens();
+    resetRuntimeState();
+    showToast(error.message || 'Connexion impossible', 'error');
+  } finally {
+    setAppLoading(false);
+  }
+}
+
+async function tryAutoLogin() {
+  if (!authState.access && !authState.refresh) return;
+  setAppLoading(true, 'Verification de session...');
+  try {
+    resetRuntimeState();
+    currentUser = await resolveCurrentUser(null, '');
+    currentUser.role = normalizeRole(currentUser.role, 'admin');
+    if (currentUser.role !== 'admin') {
+      throw new Error('Compte livreur indisponible sur desktop.');
+    }
+    showAppLayout();
+    initApp('dashboard');
+  } catch {
+    clearTokens();
+    resetRuntimeState();
+    showLoginLayout();
+  } finally {
+    setAppLoading(false);
+  }
+}
+
+async function logout() {
+  try {
+    if (authState.access) {
+      await apiRequest('/api/auth/logout/', {
+        method: 'POST',
+        body: authState.refresh ? { refresh: authState.refresh } : {},
+        retry: false,
+      });
+    }
+  } catch {
+    // ignore logout failure
+  }
+  clearTokens();
+  currentUser = null;
+  resetRuntimeState();
+  showLoginLayout();
+}
+
+// ===========================
+// APP INIT
+// ===========================
+function initApp(initialPage = null) {
+  const safeDisplayName = currentUser.nom || currentUser.email || 'Utilisateur';
+  document.getElementById('sidebarRole').textContent = 'Administrateur';
+  document.getElementById('userAvatar').textContent = safeDisplayName[0].toUpperCase();
+  document.getElementById('userName').textContent = safeDisplayName;
+  document.getElementById('userRoleLabel').textContent = 'Administrateur';
+
+  const adminNav = [
+    { section: 'Principal' },
+    { id: 'dashboard', label: 'Dashboard Global', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>' },
+    { id: 'commandes', label: 'Commandes', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7A5 5 0 017 7h10a5 5 0 015 5M13 7l-1 4h4l-1 5"/></svg>', badge: () => DB.commandes.filter(c=>c.statut==='en attente').length },
+    { section: 'Gestion' },
+    { id: 'users', label: 'Utilisateurs', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6"/><path d="M23 11h-6"/></svg>' },
+    { id: 'entreprises', label: 'Entreprises', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M3 7v1a3 3 0 006 0V7M15 7v1a3 3 0 006 0V7M3 7l2-4h14l2 4"/><line x1="12" y1="21" x2="12" y2="13"/></svg>' },
+    { section: 'Finance' },
+    { id: 'finances', label: 'Finances', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>' },
+    { id: 'objectifs', label: 'Objectifs & Budget', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>' },
+    { id: 'export', label: 'Export PDF', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>' },
+  ];
+
+  const navEl = document.getElementById('sidebarNav');
+  navEl.innerHTML = adminNav.map(item => {
+    if (item.section) return `<div class="nav-section">${item.section}</div>`;
+    const badgeVal = item.badge ? item.badge() : 0;
+    const badgeHtml = badgeVal > 0 ? `<span class="nav-badge">${badgeVal}</span>` : '';
+    return `<div class="nav-item" data-page="${item.id}" onclick="navigateTo('${item.id}')">${item.icon}<span>${item.label}</span>${badgeHtml}</div>`;
+  }).join('');
+
+  navigateTo(initialPage || 'dashboard');
+}
+
+async function navigateTo(page) {
+  const requestId = ++navigationRequestId;
+  currentPage = page;
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === page));
+  document.getElementById('pageTitle').textContent = getPageTitle(page);
+
+  const content = document.getElementById('pageContent');
+  const actions = document.getElementById('topbarActions');
+  actions.innerHTML = '';
+
+  setAppLoading(true, `Chargement ${getPageTitle(page)}...`);
+  try {
+    await loadRemoteData(getDataKeysForPage(page));
+    if (requestId !== navigationRequestId) return;
+
+    switch(page) {
+      case 'dashboard': renderDashboard(); break;
+      case 'commandes': renderCommandes(); break;
+      case 'entreprises': renderEntreprises(); break;
+      case 'users': renderUsers(); break;
+      case 'finances': renderFinances(); break;
+      case 'objectifs': renderObjectifs(); break;
+      case 'export': renderExport(); break;
+      default: content.innerHTML = '';
+    }
+  } catch (error) {
+    if (requestId !== navigationRequestId) return;
+    await handleApiError(error, { page, toast: true, inline: true });
+  } finally {
+    if (requestId === navigationRequestId) setAppLoading(false);
+  }
+}
+
+// ===========================
+// CALCULATIONS
+// ===========================
+function getStats() {
+  const revenues = DB.transactions.filter(t=>t.type==='revenu').reduce((s,t)=>s+t.montant, 0);
+  const depenses = DB.transactions.filter(t=>t.type==='depense').reduce((s,t)=>s+t.montant, 0);
+  return {
+    revenues, depenses,
+    benefice: revenues - depenses,
+    nbCommandes: DB.commandes.length,
+    nbLivrees: DB.commandes.filter(c=>c.statut==='livrÃ©e'||c.statut==='payÃ©e').length,
+    nbEnAttente: DB.commandes.filter(c=>c.statut==='en attente').length,
+  };
+}
+
+function getStatsForEntreprise(eid) {
+  const eidKey = String(eid);
+  const cmds = DB.commandes.filter((c) => String(c.entrepriseId) === eidKey);
+  const txns = DB.transactions.filter((t) => String(t.entrepriseId) === eidKey);
+  const rev = txns.filter(t=>t.type==='revenu').reduce((s,t)=>s+t.montant,0);
+  const dep = txns.filter(t=>t.type==='depense').reduce((s,t)=>s+t.montant,0);
+  return { rev, dep, benefice: rev-dep, nb: cmds.length };
+}
+
+// ===========================
+// DASHBOARD
+// ===========================
+function renderDashboard() {
+  const stats = getStats();
+  const content = document.getElementById('pageContent');
+  
+  content.innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-card green">
+        <div class="stat-icon green"><i class="fa-solid fa-sack-dollar ui-fa"></i></div>
+        <div class="stat-label">Revenus Totaux</div>
+        <div class="stat-value green">${formatMoney(stats.revenues)}</div>
+        <div class="stat-change">Toutes transactions</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-icon red"><i class="fa-solid fa-money-bill-wave ui-fa"></i></div>
+        <div class="stat-label">DÃ©penses Totales</div>
+        <div class="stat-value red">${formatMoney(stats.depenses)}</div>
+        <div class="stat-change">CoÃ»ts + salaires</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="stat-icon blue"><i class="fa-solid fa-box ui-fa"></i></div>
+        <div class="stat-label">Commandes</div>
+        <div class="stat-value blue">${stats.nbCommandes}</div>
+        <div class="stat-change">${stats.nbLivrees} livrÃ©es</div>
+      </div>
+      <div class="stat-card purple">
+        <div class="stat-icon purple"><i class="fa-solid fa-chart-line ui-fa"></i></div>
+        <div class="stat-label">BÃ©nÃ©fice Net</div>
+        <div class="stat-value ${stats.benefice >= 0 ? 'green' : 'red'}">${formatMoney(stats.benefice)}</div>
+        <div class="stat-change">Revenu - DÃ©penses</div>
+      </div>
+    </div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title"><i class="fa-solid fa-chart-column ui-fa"></i> Revenus vs DÃ©penses</div>
+        <canvas id="revenueChart" height="120"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title"><i class="fa-solid fa-chart-pie ui-fa"></i> RÃ©partition DÃ©penses</div>
+        <canvas id="depenseChart" height="120"></canvas>
+      </div>
+    </div>
+    <div class="table-container">
+      <div class="table-header">
+        <div class="table-title">DerniÃ¨res Commandes</div>
+        <button class="btn btn-primary btn-sm" onclick="navigateTo('commandes')">Voir tout</button>
+      </div>
+      <table>
+        <thead><tr><th>Client</th><th>Entreprise</th><th>Montant</th><th>Statut</th><th>Date</th></tr></thead>
+        <tbody>
+          ${DB.commandes.slice(-5).reverse().map(c => {
+            const ent = DB.entreprises.find(e=>e.id===c.entrepriseId);
+            return `<tr>
+              <td><strong>${c.clientNom}</strong></td>
+              <td>${ent?.nom || '-'}</td>
+              <td class="stat-value" style="font-size:14px;color:var(--green)">${formatMoney(c.prix)}</td>
+              <td>${statusBadge(c.statut)}</td>
+              <td>${c.date}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  // Charts
+  const months = ['Jan', 'FÃ©v', 'Mar', 'Avr', 'Mai', 'Juin'];
+  const revData = [1200, 1800, 1400, 2100, 1900, stats.revenues];
+  const depData = [600, 900, 700, 1000, 850, stats.depenses];
+
+  new Chart(document.getElementById('revenueChart'), {
+    type: 'line',
+    data: {
+      labels: months,
+      datasets: [
+        { label: 'Revenus', data: revData, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.08)', tension: 0.4, fill: true },
+        { label: 'DÃ©penses', data: depData, borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.08)', tension: 0.4, fill: true },
+      ]
+    },
+    options: { plugins: { legend: { labels: { color: '#94a3b8', font: { family: 'DM Sans' } } } }, scales: { x: { grid: { color: '#252b38' }, ticks: { color: '#94a3b8' } }, y: { grid: { color: '#252b38' }, ticks: { color: '#94a3b8', callback: v => formatMoney(v) } } } }
+  });
+
+  const entreprisesData = DB.entreprises.map(e => getStatsForEntreprise(e.id).dep + 50);
+  new Chart(document.getElementById('depenseChart'), {
+    type: 'doughnut',
+    data: {
+      labels: DB.entreprises.map(e=>e.nom),
+      datasets: [{ data: entreprisesData, backgroundColor: ['#f97316','#3b82f6','#a855f7'], borderWidth: 0 }]
+    },
+    options: { plugins: { legend: { labels: { color: '#94a3b8', font: { family: 'DM Sans' } } } }, cutout: '65%' }
+  });
+}
+
+// ===========================
+// COMMANDES
+// ===========================
+function renderCommandes(filter = '') {
+  const content = document.getElementById('pageContent');
+  const actions = document.getElementById('topbarActions');
+  actions.innerHTML = `<button class="btn btn-primary" onclick="openModalCommande()">+ Nouvelle Commande</button>`;
+
+  let cmds = DB.commandes;
+  if (filter) cmds = cmds.filter(c => c.statut === filter);
+
+  content.innerHTML = `
+    <div class="filter-bar">
+      <input class="search-input" placeholder="<i class="fa-solid fa-magnifying-glass ui-fa"></i> Rechercher commande..." id="searchCmd" oninput="filterCommandes(this.value)">
+      <button class="btn btn-secondary btn-sm" onclick="renderCommandes('')">Tout</button>
+      <button class="btn btn-secondary btn-sm" onclick="renderCommandes('en attente')">En attente</button>
+      <button class="btn btn-secondary btn-sm" onclick="renderCommandes('en cours')">En cours</button>
+      <button class="btn btn-secondary btn-sm" onclick="renderCommandes('livrÃ©e')">LivrÃ©es</button>
+      <button class="btn btn-secondary btn-sm" onclick="renderCommandes('payÃ©e')">PayÃ©es</button>
+    </div>
+    <div class="table-container">
+      <div class="table-header">
+        <div class="table-title">Commandes (${cmds.length})</div>
+      </div>
+      <table id="cmdTable">
+        <thead><tr><th>#</th><th>Client</th><th>Entreprise</th><th>Livreur</th><th>Montant</th><th>Livraison</th><th>Statut</th><th>Date</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${cmds.map(c => {
+            const ent = DB.entreprises.find(e=>e.id===c.entrepriseId);
+            const liv = DB.users.find(u=>u.id===c.livreurId);
+            return `<tr>
+              <td><span style="color:var(--text3)">#${c.id}</span></td>
+              <td><strong>${c.clientNom}</strong><br><span style="color:var(--text3);font-size:12px">${c.telephone}</span></td>
+              <td>${ent?.nom||'-'}</td>
+              <td>${liv?.nom||'Non assignÃ©'}</td>
+              <td style="color:var(--green);font-weight:600">${formatMoney(c.prix)}</td>
+              <td style="color:var(--text2)">${formatMoney(c.coutLivraison)}</td>
+              <td>${statusBadge(c.statut)}</td>
+              <td>${c.date}</td>
+              <td>
+                <div style="display:flex;gap:4px">
+                  <button class="btn btn-secondary btn-sm btn-icon" onclick='editCommande(${jsArg(c.id)})' title="Modifier"><i class="fa-solid fa-pen-to-square ui-fa"></i></button>
+                  <button class="btn btn-danger btn-sm btn-icon" onclick='deleteCommande(${jsArg(c.id)})' title="Supprimer"><i class="fa-solid fa-trash ui-fa"></i></button>
+                </div>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function filterCommandes(q) {
+  const rows = document.querySelectorAll('#cmdTable tbody tr');
+  rows.forEach(r => r.style.display = r.textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none');
+}
+
+function openModalCommande(id = null) {
+  const cmd = id ? DB.commandes.find(c=>c.id===id) : null;
+  const livreurs = DB.users.filter((u) => normalizeRole(u.role) === 'livreur' && u.actif !== false && u.id != null);
+  const hasLivreurs = livreurs.length > 0;
+  const selectedLivreurId = cmd?.livreurId != null ? String(cmd.livreurId) : '';
+  
+  showModal(`${cmd ? 'Modifier' : 'Nouvelle'} Commande`, `
+    <div class="form-grid">
+      <div class="form-full">
+        <label class="form-label">Entreprise</label>
+        <select class="form-input" id="cmdEntreprise">
+          ${DB.entreprises.map(e=>`<option value="${e.id}" ${String(cmd?.entrepriseId)===String(e.id)?'selected':''}>${e.nom}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Nom Client</label>
+        <input class="form-input" id="cmdClient" value="${cmd?.clientNom||''}" placeholder="Nom complet">
+      </div>
+      <div>
+        <label class="form-label">TÃ©lÃ©phone</label>
+        <input class="form-input" id="cmdTel" value="${cmd?.telephone||''}" placeholder="06 00 00 00 00">
+      </div>
+      <div class="form-full">
+        <label class="form-label">Adresse de livraison</label>
+        <input class="form-input" id="cmdAdresse" value="${cmd?.adresse||''}" placeholder="Adresse complÃ¨te">
+      </div>
+      <div>
+        <label class="form-label">Prix Commande (MGA)</label>
+        <input class="form-input" id="cmdPrix" type="number" value="${cmd?.prix||''}" placeholder="0.00">
+      </div>
+      <div>
+        <label class="form-label">CoÃ»t Livraison (MGA)</label>
+        <input class="form-input" id="cmdCout" type="number" value="${cmd?.coutLivraison||''}" placeholder="0.00">
+      </div>
+      <div>
+        <label class="form-label">DÃ©pense liÃ©e (MGA) optionnel</label>
+        <input class="form-input" id="cmdDepense" type="number" value="${cmd?.depense||0}" placeholder="0.00">
+      </div>
+      <div>
+        <label class="form-label">Livreur (obligatoire)</label>
+        <select class="form-input" id="cmdLivreur">
+          ${hasLivreurs
+            ? `<option value="" ${selectedLivreurId ? '' : 'selected'} disabled>Selectionner un livreur</option>
+               ${livreurs.map(l=>`<option value="${l.id}" ${selectedLivreurId===String(l.id)?'selected':''}>${l.nom}</option>`).join('')}`
+            : '<option value="" selected disabled>Aucun livreur disponible</option>'}
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Statut</label>
+        <select class="form-input" id="cmdStatut">
+          ${['en attente','en cours','livrÃ©e','payÃ©e'].map(s=>`<option value="${s}" ${cmd?.statut===s?'selected':''}>${s}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Date</label>
+        <input class="form-input" id="cmdDate" type="date" value="${cmd?.date||new Date().toISOString().split('T')[0]}">
+      </div>
+    </div>
+    ${hasLivreurs ? '' : '<div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation ui-fa"></i> Aucun livreur actif disponible. Cree/active d abord un livreur.</div>'}
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-primary" onclick='saveCommande(${jsArg(id)})' ${hasLivreurs ? '' : 'disabled'}>${cmd ? 'Modifier' : 'Creer'}</button>
+    </div>
+  `);
+}
+
+function editCommande(id) { openModalCommande(id); }
+
+async function saveCommande(id) {
+  const livreurRaw = document.getElementById('cmdLivreur').value;
+  const data = {
+    entrepriseId: normalizeId(document.getElementById('cmdEntreprise').value),
+    clientNom: document.getElementById('cmdClient').value,
+    telephone: document.getElementById('cmdTel').value,
+    adresse: document.getElementById('cmdAdresse').value,
+    prix: parseFloat(document.getElementById('cmdPrix').value),
+    coutLivraison: parseFloat(document.getElementById('cmdCout').value),
+    depense: parseFloat(document.getElementById('cmdDepense').value) || 0,
+    livreurId: livreurRaw ? normalizeId(livreurRaw) : null,
+    statut: document.getElementById('cmdStatut').value,
+    date: document.getElementById('cmdDate').value,
+  };
+  if (!data.clientNom || !data.prix) {
+    showToast('Veuillez remplir les champs requis', 'error');
+    return;
+  }
+  if (data.livreurId == null || data.livreurId === '') {
+    showToast('Selectionne exactement 1 livreur pour la commande', 'error');
+    return;
+  }
+
+  setAppLoading(true, id ? 'Mise a jour commande...' : 'Creation commande...');
+  try {
+    const localCommande = {
+      id: id != null ? normalizeId(id) : `local-${Date.now()}`,
+      entreprise_id: data.entrepriseId,
+      livreur_id: data.livreurId,
+      client_nom: data.clientNom,
+      adresse: data.adresse,
+      telephone: data.telephone,
+      prix: data.prix,
+      cout_livraison: data.coutLivraison,
+      depense: data.depense,
+      statut: data.statut,
+      date: data.date,
+    };
+
+    if (id) {
+      await apiRequest(`/api/commandes/${id}/`, { method: 'PATCH', body: buildCommandePayload(data) });
+      mergeRecordInStore('commandes', localCommande);
+      addOverlayRecord('commandes', localCommande);
+      showToast('Commande modifiee avec succes', 'success');
+    } else {
+      const createdCommandePayload = await apiRequest('/api/commandes/', { method: 'POST', body: buildCommandePayload(data) });
+      mergeRecordInStore('commandes', createdCommandePayload);
+      mergeRecordInStore('commandes', localCommande);
+      addOverlayRecord('commandes', createdCommandePayload);
+      addOverlayRecord('commandes', localCommande);
+      showToast('Commande creee avec succes', 'success');
+    }
+
+    closeModal();
+    renderCommandes();
+
+    try {
+      await loadRemoteData(getDataKeysForPage('commandes'));
+      renderCommandes();
+    } catch {
+      renderCommandes();
+    }
+  } catch (error) {
+    await handleApiError(error, { page: 'commandes', toast: true, inline: false });
+  } finally {
+    setAppLoading(false);
+  }
+}
+
+async function deleteCommande(id) {
+  if (!confirm('Supprimer cette commande ?')) return;
+  setAppLoading(true, 'Suppression commande...');
+  try {
+    await apiRequest(`/api/commandes/${id}/`, { method: 'DELETE' });
+    removeOverlayRecord('commandes', { id });
+    await loadRemoteData(getDataKeysForPage('commandes'));
+    showToast('Commande supprimee', 'success');
+    renderCommandes();
+  } catch (error) {
+    await handleApiError(error, { page: 'commandes', toast: true, inline: false });
+  } finally {
+    setAppLoading(false);
+  }
+}
+
+// ===========================
+// UTILISATEURS
+// ===========================
+function renderUsers() {
+  const content = document.getElementById('pageContent');
+  const actions = document.getElementById('topbarActions');
+  actions.innerHTML = `<button class="btn btn-primary" onclick="openModalUser()">+ Nouvel Utilisateur</button>`;
+
+  const users = DB.users.slice().sort((a, b) => {
+    const aRank = normalizeRole(a.role) === 'admin' ? 0 : 1;
+    const bRank = normalizeRole(b.role) === 'admin' ? 0 : 1;
+    if (aRank !== bRank) return aRank - bRank;
+    const aName = (a.nom || a.email || '').toString();
+    const bName = (b.nom || b.email || '').toString();
+    return aName.localeCompare(bName, 'fr', { sensitivity: 'base' });
+  });
+
+  content.innerHTML = `
+    <div class="table-container">
+      <div class="table-header">
+        <div class="table-title">Gestion des Utilisateurs</div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Nom</th><th>Email</th><th>Role</th><th>Telephone</th><th>Statut</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${users.map((user) => {
+            const isCurrent = currentUser && String(currentUser.id) === String(user.id);
+            const role = normalizeRole(user.role);
+            const roleLabel = role === 'admin' ? 'Admin' : 'Livreur';
+            const roleBadgeClass = role === 'admin' ? 'badge-delivered' : 'badge-progress';
+            const isActif = user.actif !== false;
+            const canDelete = !isCurrent && isPersistedUserId(user.id);
+            return `
+              <tr>
+                <td style="color:var(--text3)">#${user.id ?? '-'}</td>
+                <td>${user.nom || '-'}</td>
+                <td>${user.email || '-'}</td>
+                <td><span class="badge ${roleBadgeClass}">${roleLabel}</span></td>
+                <td>${user.telephone || '-'}</td>
+                <td><span class="badge ${isActif ? 'badge-delivered' : 'badge-pending'}">${isActif ? 'Actif' : 'Inactif'}</span></td>
+                <td>
+                  ${isCurrent
+                    ? '<span style="font-size:12px;color:var(--text3)">Compte connecte</span>'
+                    : (canDelete
+                      ? `<button class="btn btn-danger btn-sm btn-icon" onclick='deleteUser(${jsArg(user.id)})'><i class="fa-solid fa-trash ui-fa"></i></button>`
+                      : '<span style="font-size:12px;color:var(--text3)">Non synchronise</span>')}
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+      ${users.length === 0 ? `<div style="padding:20px;color:var(--text3);font-size:13px">Aucun utilisateur disponible.</div>` : ''}
+    </div>
+  `;
+}
+
+function openModalUser() {
+  showModal('Nouvel Utilisateur', `
+    <div class="form-group">
+      <label class="form-label">Nom</label>
+      <input class="form-input" id="userNom" placeholder="Nom complet">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" id="userEmail" type="email" placeholder="email@domaine.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Mot de passe</label>
+      <input class="form-input" id="userPwd" type="password" placeholder="********">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Telephone</label>
+      <input class="form-input" id="userTel" placeholder="01 23 45 67 89">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-group">
+        <label class="form-label">Role</label>
+        <select class="form-input" id="userRole">
+          <option value="livreur">Livreur</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Statut</label>
+        <select class="form-input" id="userActif">
+          <option value="true">Actif</option>
+          <option value="false">Inactif</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-primary" onclick="saveUser()">Creer</button>
+    </div>
+  `);
+}
+
+async function saveUser() {
+  const data = {
+    nom: document.getElementById('userNom').value.trim(),
+    email: normalizeEmail(document.getElementById('userEmail').value),
+    password: document.getElementById('userPwd').value,
+    telephone: document.getElementById('userTel').value.trim(),
+    role: document.getElementById('userRole').value,
+    actif: document.getElementById('userActif').value === 'true',
+  };
+
+  if (!data.nom || !data.email || !data.password) {
+    showToast('Nom, email et mot de passe requis', 'error');
+    return;
+  }
+  if (!isValidEmail(data.email)) {
+    showToast('Email invalide. Exemple: nom@domaine.com', 'error');
+    return;
+  }
+
+  setAppLoading(true, 'Creation utilisateur...');
+  try {
+    const localUser = { ...data, id: `local-${Date.now()}` };
+    const createdUserPayload = await apiRequest('/api/users/', {
+      method: 'POST',
+      body: buildUserPayload(data),
+    });
+
+    // Always show the newly created user immediately in the UI.
+    mergeUserInStore(createdUserPayload);
+    mergeUserInStore(localUser);
+    addOverlayRecord('users', createdUserPayload);
+    addOverlayRecord('users', localUser);
+    closeModal();
+    showToast('Utilisateur cree', 'success');
+    renderUsers();
+
+    // Best-effort resync; keep local entry if backend list is stale/paginated.
+    try {
+      await loadRemoteData(['users']);
+      if (!hasUserByEmail(data.email)) {
+        mergeUserInStore(createdUserPayload);
+        mergeUserInStore(localUser);
+      }
+      renderUsers();
+    } catch {
+      if (!hasUserByEmail(data.email)) {
+        mergeUserInStore(createdUserPayload);
+        mergeUserInStore(localUser);
+      }
+      renderUsers();
+    }
+  } catch (error) {
+    const status = Number(error?.status || 0);
+    if (status >= 500) {
+      try {
+        await loadRemoteData(['users']);
+        if (hasUserByEmail(data.email)) {
+          closeModal();
+          showToast('Utilisateur cree (confirme apres erreur serveur)', 'success');
+          renderUsers();
+          return;
+        }
+      } catch {
+        // ignore and fall back to normal error handling
+      }
+    }
+    await handleApiError(error, { page: 'users', toast: true, inline: false });
+  } finally {
+    setAppLoading(false);
+  }
+}
+
+async function deleteUser(id) {
+  const user = DB.users.find((u) => String(u.id) === String(id));
+  if (!user) {
+    showToast('Utilisateur introuvable', 'error');
+    return;
+  }
+
+  const isCurrent = currentUser && String(currentUser.id) === String(user.id);
+  if (isCurrent) {
+    showToast('Impossible de supprimer le compte connecte', 'error');
+    return;
+  }
+
+  const label = user.nom || user.email || `#${user.id}`;
+  if (!confirm(`Supprimer l'utilisateur ${label} ?`)) return;
+
+  setAppLoading(true, 'Suppression utilisateur...');
+  try {
+    await apiRequest(`/api/users/${user.id}/`, { method: 'DELETE' });
+    removeOverlayRecord('users', user);
+    await loadRemoteData(['users']);
+    showToast('Utilisateur supprime', 'success');
+    renderUsers();
+  } catch (error) {
+    await handleApiError(error, { page: 'users', toast: true, inline: false });
+  } finally {
+    setAppLoading(false);
+  }
+}
+// ===========================
+// ENTREPRISES
+// ===========================
+function renderEntreprises() {
+  const content = document.getElementById('pageContent');
+  const actions = document.getElementById('topbarActions');
+  actions.innerHTML = `<button class="btn btn-primary" onclick="openModalEntreprise()">+ Nouvelle Entreprise</button>`;
+  const entreprises = safeMapList(DB.entreprises || [], mapEntreprise).filter((e) => e.id != null || normalizeLookupValue(e.nom));
+
+  content.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px">
+      ${entreprises.map(e => {
+        const stats = getStatsForEntreprise(e.id);
+        return `
+        <div class="card" style="cursor:pointer" onclick='showEntrepriseDashboard(${jsArg(e.id)})'>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
+            <div>
+              <div style="font-family:Syne,sans-serif;font-size:16px;font-weight:700;margin-bottom:4px">${e.nom}</div>
+              <div style="font-size:12px;color:var(--text3)">${e.adresse}</div>
+            </div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-secondary btn-sm btn-icon" onclick='event.stopPropagation();openModalEntreprise(${jsArg(e.id)})'><i class="fa-solid fa-pen-to-square ui-fa"></i></button>
+              <button class="btn btn-danger btn-sm btn-icon" onclick='event.stopPropagation();deleteEntreprise(${jsArg(e.id)})'><i class="fa-solid fa-trash ui-fa"></i></button>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div style="background:var(--surface2);border-radius:10px;padding:12px">
+              <div style="font-size:11px;color:var(--text3);margin-bottom:4px">Revenu</div>
+              <div style="font-size:18px;font-weight:700;color:var(--green)">${formatMoney(stats.rev)}</div>
+            </div>
+            <div style="background:var(--surface2);border-radius:10px;padding:12px">
+              <div style="font-size:11px;color:var(--text3);margin-bottom:4px">BÃ©nÃ©fice</div>
+              <div style="font-size:18px;font-weight:700;color:${stats.benefice>=0?'var(--green)':'var(--red)'}">${formatMoney(stats.benefice)}</div>
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:12px;color:var(--text3)">${stats.nb} commandes</span>
+            <span style="font-size:11px;color:var(--accent)"><i class="fa-solid fa-phone ui-fa"></i> ${e.telephone}</span>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function openModalEntreprise(id = null) {
+  const ent = id != null ? DB.entreprises.find((e) => String(e.id) === String(id)) : null;
+  showModal(`${ent?'Modifier':'Nouvelle'} Entreprise`, `
+    <div class="form-group">
+      <label class="form-label">Nom de l'entreprise</label>
+      <input class="form-input" id="entNom" value="${ent?.nom||''}" placeholder="Nom commercial">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Adresse</label>
+      <input class="form-input" id="entAdresse" value="${ent?.adresse||''}" placeholder="Adresse complÃ¨te">
+    </div>
+    <div class="form-group">
+      <label class="form-label">TÃ©lÃ©phone</label>
+      <input class="form-input" id="entTel" value="${ent?.telephone||''}" placeholder="01 23 45 67 89">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-primary" onclick='saveEntreprise(${jsArg(id)})'>${ent?'Modifier':'CrÃ©er'}</button>
+    </div>
+  `);
+}
+
+async function saveEntreprise(id) {
+  const isUpdate = id != null;
+  const data = {
+    nom: document.getElementById('entNom').value.trim(),
+    adresse: document.getElementById('entAdresse').value.trim(),
+    telephone: document.getElementById('entTel').value.trim(),
+  };
+  if (!data.nom) {
+    showToast('Nom requis', 'error');
+    return;
+  }
+
+  const payload = buildEntreprisePayload(data);
+  const successMsg = isUpdate ? 'Entreprise modifiee' : 'Entreprise creee';
+
+  setAppLoading(true, isUpdate ? 'Mise a jour entreprise...' : 'Creation entreprise...');
+  try {
+    const localEntreprise = {
+      id: isUpdate ? normalizeId(id) : `local-${Date.now()}`,
+      nom: data.nom,
+      adresse: data.adresse,
+      telephone: data.telephone,
+    };
+
+    if (isUpdate) {
+      await apiRequest(`/api/entreprises/${id}/`, { method: 'PATCH', body: payload });
+      mergeRecordInStore('entreprises', localEntreprise);
+      addOverlayRecord('entreprises', localEntreprise);
+    } else {
+      const createdEntreprisePayload = await apiRequest('/api/entreprises/', { method: 'POST', body: payload });
+      const createdEntrepriseId = normalizeId(createdEntreprisePayload?.id);
+      const hasPersistedCreatedEntreprise = isPersistedUserId(createdEntrepriseId);
+
+      if (createdEntreprisePayload && typeof createdEntreprisePayload === 'object') {
+        mergeRecordInStore('entreprises', createdEntreprisePayload);
+        addOverlayRecord('entreprises', createdEntreprisePayload);
+      }
+
+      if (!hasPersistedCreatedEntreprise) {
+        mergeRecordInStore('entreprises', localEntreprise);
+        addOverlayRecord('entreprises', localEntreprise);
+      }
+    }
+
+    closeModal();
+    showToast(successMsg, 'success');
+    renderEntreprises();
+
+    try {
+      await reloadEntreprisesOnly();
+      renderEntreprises();
+    } catch {
+      renderEntreprises();
+    }
+  } catch (error) {
+    const status = Number(error?.status || 0);
+
+    if (status >= 500) {
+      try {
+        const recovered = await recoverEntrepriseWrite(data, isUpdate ? id : null);
+        if (recovered) {
+          closeModal();
+          showToast(`${successMsg} (confirmee apres erreur serveur)`, 'success');
+          renderEntreprises();
+          return;
+        }
+      } catch {
+        // ignore recovery failure and keep default error handling
+      }
+    }
+
+    await handleApiError(error, { page: 'entreprises', toast: true, inline: false });
+  } finally {
+    setAppLoading(false);
+  }
+}
+async function deleteEntreprise(id) {
+  if (!confirm('Supprimer cette entreprise ?')) return;
+  setAppLoading(true, 'Suppression entreprise...');
+  try {
+    await apiRequest(`/api/entreprises/${id}/`, { method: 'DELETE' });
+    removeOverlayRecord('entreprises', { id });
+    await reloadEntreprisesOnly();
+    showToast('Entreprise supprimee', 'success');
+    renderEntreprises();
+  } catch (error) {
+    await handleApiError(error, { page: 'entreprises', toast: true, inline: false });
+  } finally {
+    setAppLoading(false);
+  }
+}
+function showEntrepriseDashboard(eid) {
+  const ent = DB.entreprises.find((e) => String(e.id) === String(eid));
+  if (!ent) {
+    showToast('Entreprise introuvable', 'error');
+    return;
+  }
+  const stats = getStatsForEntreprise(eid);
+  const eidKey = String(eid);
+  const cmds = DB.commandes.filter((c) => String(c.entrepriseId) === eidKey);
+  showModal(`<i class="fa-solid fa-chart-column ui-fa"></i> Dashboard â€” ${ent.nom}`, `
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px">
+      <div style="background:var(--surface2);border-radius:12px;padding:16px;text-align:center">
+        <div style="font-size:11px;color:var(--text3);margin-bottom:6px">REVENU</div>
+        <div style="font-size:22px;font-weight:700;color:var(--green)">${formatMoney(stats.rev)}</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:12px;padding:16px;text-align:center">
+        <div style="font-size:11px;color:var(--text3);margin-bottom:6px">DÃ‰PENSES</div>
+        <div style="font-size:22px;font-weight:700;color:var(--red)">${formatMoney(stats.dep)}</div>
+      </div>
+      <div style="background:var(--surface2);border-radius:12px;padding:16px;text-align:center">
+        <div style="font-size:11px;color:var(--text3);margin-bottom:6px">BÃ‰NÃ‰FICE</div>
+        <div style="font-size:22px;font-weight:700;color:${stats.benefice>=0?'var(--green)':'var(--red)'}">${formatMoney(stats.benefice)}</div>
+      </div>
+    </div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:12px">${cmds.length} commandes au total</div>
+    ${cmds.slice(-5).map(c=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+        <span>${c.clientNom}</span>
+        <div style="display:flex;gap:10px;align-items:center">
+          <span style="color:var(--green)">${formatMoney(c.prix)}</span>
+          ${statusBadge(c.statut)}
+        </div>
+      </div>
+    `).join('')}
+    <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Fermer</button></div>
+  `);
+}
+
+// ===========================
+// FINANCES
+// ===========================
+function renderFinances() {
+  const stats = getStats();
+  const content = document.getElementById('pageContent');
+  const actions = document.getElementById('topbarActions');
+  actions.innerHTML = `
+    <button class="btn btn-success" onclick="openModalTransaction('revenu')">+ Ajouter Revenu</button>
+    <button class="btn btn-primary" onclick="openModalTransaction('depense')">+ Ajouter Depense</button>
+  `;
+
+  content.innerHTML = `
+    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat-card green"><div class="stat-icon green"><i class="fa-solid fa-sack-dollar ui-fa"></i></div><div class="stat-label">Revenus</div><div class="stat-value green">${formatMoney(stats.revenues)}</div></div>
+      <div class="stat-card red"><div class="stat-icon red"><i class="fa-solid fa-money-bill-wave ui-fa"></i></div><div class="stat-label">DÃ©penses</div><div class="stat-value red">${formatMoney(stats.depenses)}</div></div>
+      <div class="stat-card purple"><div class="stat-icon purple"><i class="fa-solid fa-chart-column ui-fa"></i></div><div class="stat-label">BÃ©nÃ©fice Net</div><div class="stat-value ${stats.benefice>=0?'green':'red'}">${formatMoney(stats.benefice)}</div></div>
+    </div>
+    <div class="table-container">
+      <div class="table-header">
+        <div class="table-title">Journal des Transactions</div>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Type</th><th>LibellÃ©</th><th>Entreprise</th><th>Montant</th><th>Date</th></tr></thead>
+        <tbody>
+          ${DB.transactions.slice().reverse().map(t => {
+            const ent = DB.entreprises.find(e=>e.id===t.entrepriseId);
+            return `<tr>
+              <td style="color:var(--text3)">#${t.id}</td>
+              <td><span class="badge ${t.type==='revenu'?'badge-delivered':'badge-pending'}">${t.type==='revenu'?'<i class="fa-solid fa-sack-dollar ui-fa"></i> Revenu':'<i class="fa-solid fa-money-bill-wave ui-fa"></i> DÃ©pense'}</span></td>
+              <td>${t.label}</td>
+              <td>${ent?.nom||'GÃ©nÃ©ral'}</td>
+              <td style="color:${t.type==='revenu'?'var(--green)':'var(--red)'};font-weight:600">${t.type==='revenu'?'+':'-'}${formatMoney(t.montant)}</td>
+              <td>${t.date}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function openModalTransaction(type = 'depense') {
+  const transactionType = type === 'revenu' ? 'revenu' : 'depense';
+  const typeLabel = transactionType === 'revenu' ? 'Revenu' : 'Depense';
+  const descriptionLabel = transactionType === 'revenu' ? 'Description du revenu' : 'Description de la depense';
+
+  showModal(`Ajouter un ${typeLabel}`, `
+    <div class="form-group"><label class="form-label">Libelle</label><input class="form-input" id="depLabel" placeholder="${descriptionLabel}"></div>
+    <div class="form-group"><label class="form-label">Montant (MGA)</label><input class="form-input" id="depMontant" type="number" placeholder="0.00"></div>
+    <div class="form-group"><label class="form-label">Entreprise (optionnel)</label>
+      <select class="form-input" id="depEnt">
+        <option value="">General</option>
+        ${DB.entreprises.map(e=>`<option value="${e.id}">${e.nom}</option>`).join('')}
+      </select>
+    </div>
+    <div class="form-group"><label class="form-label">Date</label><input class="form-input" id="depDate" type="date" value="${new Date().toISOString().split('T')[0]}"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-primary" onclick="saveTransactionManual('${transactionType}')">Enregistrer</button>
+    </div>
+  `);
+}
+
+async function saveTransactionManual(type = 'depense') {
+  const transactionType = type === 'revenu' ? 'revenu' : 'depense';
+  const label = document.getElementById('depLabel').value;
+  const montant = parseFloat(document.getElementById('depMontant').value);
+  const entId = document.getElementById('depEnt').value ? normalizeId(document.getElementById('depEnt').value) : null;
+  const date = document.getElementById('depDate').value;
+  if (!label || !montant) {
+    showToast('Champs requis', 'error');
+    return;
+  }
+
+  setAppLoading(true, transactionType === 'revenu' ? 'Ajout revenu...' : 'Ajout depense...');
+  try {
+    const localTransaction = {
+      id: `local-${Date.now()}`,
+      type: transactionType,
+      montant,
+      label,
+      entreprise_id: entId,
+      date,
+    };
+
+    const createdTransactionPayload = await apiRequest('/api/transactions/', {
+      method: 'POST',
+      body: { type: normalizeTransactionType(transactionType), montant, label, entreprise_id: entId, date },
+    });
+
+    mergeTransactionInStore(createdTransactionPayload);
+    mergeTransactionInStore(localTransaction);
+    addOverlayRecord('transactions', createdTransactionPayload);
+    addOverlayRecord('transactions', localTransaction);
+    closeModal();
+    showToast(transactionType === 'revenu' ? 'Revenu enregistre' : 'Depense enregistree', 'success');
+    renderFinances();
+
+    try {
+      await loadRemoteData(getDataKeysForPage('finances'));
+      if (!hasTransactionBySnapshot(localTransaction)) {
+        mergeTransactionInStore(createdTransactionPayload);
+        mergeTransactionInStore(localTransaction);
+      }
+      renderFinances();
+    } catch {
+      if (!hasTransactionBySnapshot(localTransaction)) {
+        mergeTransactionInStore(createdTransactionPayload);
+        mergeTransactionInStore(localTransaction);
+      }
+      renderFinances();
+    }
+  } catch (error) {
+    await handleApiError(error, { page: 'finances', toast: true, inline: false });
+  } finally {
+    setAppLoading(false);
+  }
+}
+
+function openModalDepense() {
+  openModalTransaction('depense');
+}
+
+async function saveDepense() {
+  await saveTransactionManual('depense');
+}
+// ===========================
+// OBJECTIFS
+// ===========================
+function renderObjectifs() {
+  const stats = getStats();
+  const content = document.getElementById('pageContent');
+  const revObj = DB.objectifs.find(o=>o.type==='revenu');
+  const depObj = DB.objectifs.find(o=>o.type==='depense');
+  const revPct = revObj ? Math.min(100, (stats.revenues/revObj.montant)*100) : 0;
+  const depPct = depObj ? Math.min(100, (stats.depenses/depObj.montant)*100) : 0;
+  const depAlert = depObj && stats.depenses > depObj.montant;
+
+  content.innerHTML = `
+    ${depAlert ? `<div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation ui-fa"></i> Alerte Budget : Les dÃ©penses (${formatMoney(stats.depenses)}) ont dÃ©passÃ© le budget maximum (${formatMoney(depObj.montant)})</div>` : ''}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <div class="objective-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+          <div>
+            <div style="font-family:Syne,sans-serif;font-size:16px;font-weight:700"><i class="fa-solid fa-bullseye ui-fa"></i> Objectif Revenu Mensuel</div>
+            <div style="font-size:13px;color:var(--text2);margin-top:4px">Cible : ${revObj?formatMoney(revObj.montant):'Non dÃ©fini'}</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="editObjectif('revenu')"><i class="fa-solid fa-pen-to-square ui-fa"></i> Modifier</button>
+        </div>
+        <div style="margin-bottom:10px;font-size:28px;font-weight:700;color:var(--green)">${formatMoney(stats.revenues)}</div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${revPct}%;background:linear-gradient(90deg,var(--green),#86efac)"></div>
+        </div>
+        <div style="margin-top:8px;font-size:12px;color:var(--text2)">${revPct.toFixed(0)}% de l'objectif atteint</div>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+          <div>
+            <div style="font-family:Syne,sans-serif;font-size:16px;font-weight:700"><i class="fa-solid fa-money-bill-wave ui-fa"></i> Budget DÃ©penses Max</div>
+            <div style="font-size:13px;color:var(--text2);margin-top:4px">Plafond : ${depObj?formatMoney(depObj.montant):'Non dÃ©fini'}</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="editObjectif('depense')"><i class="fa-solid fa-pen-to-square ui-fa"></i> Modifier</button>
+        </div>
+        <div style="margin-bottom:10px;font-size:28px;font-weight:700;color:${depAlert?'var(--red)':'var(--yellow)'}">${formatMoney(stats.depenses)}</div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${depPct}%;background:linear-gradient(90deg,${depAlert?'#ef4444,#fca5a5':'#eab308,#fde047'})"></div>
+        </div>
+        <div style="margin-top:8px;font-size:12px;color:var(--text2)">${depPct.toFixed(0)}% du budget utilisÃ©</div>
+      </div>
+    </div>
+  `;
+}
+
+function editObjectif(type) {
+  const obj = DB.objectifs.find(o=>o.type===type);
+  showModal(`Modifier Objectif ${type==='revenu'?'Revenu':'DÃ©penses'}`, `
+    <div class="form-group"><label class="form-label">Montant cible (MGA)</label><input class="form-input" id="objMontant" type="number" value="${obj?.montant||''}"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-primary" onclick="saveObjectif('${type}')">Enregistrer</button>
+    </div>
+  `);
+}
+
+async function saveObjectif(type) {
+  const montant = parseFloat(document.getElementById('objMontant').value);
+  const idx = DB.objectifs.findIndex(o => o.type === type);
+  if (!montant) {
+    showToast('Montant invalide', 'error');
+    return;
+  }
+
+  setAppLoading(true, 'Mise a jour objectif...');
+  try {
+    const localObjectif = {
+      id: idx >= 0 ? normalizeId(DB.objectifs[idx]?.id) : `local-${Date.now()}`,
+      montant,
+      type,
+      periode: idx >= 0 ? (DB.objectifs[idx]?.periode || 'mensuel') : 'mensuel',
+      label: idx >= 0 ? (DB.objectifs[idx]?.label || `Objectif ${type}`) : `Objectif ${type}`,
+    };
+
+    if (idx >= 0) {
+      await apiRequest(`/api/objectifs/${DB.objectifs[idx].id}/`, { method: 'PATCH', body: { montant } });
+      mergeRecordInStore('objectifs', localObjectif);
+      addOverlayRecord('objectifs', localObjectif);
+    } else {
+      const createdObjectifPayload = await apiRequest('/api/objectifs/', {
+        method: 'POST',
+        body: { montant, type, periode: 'mensuel', label: `Objectif ${type}` },
+      });
+      mergeRecordInStore('objectifs', createdObjectifPayload);
+      mergeRecordInStore('objectifs', localObjectif);
+      addOverlayRecord('objectifs', createdObjectifPayload);
+      addOverlayRecord('objectifs', localObjectif);
+    }
+    showToast('Objectif mis a jour', 'success');
+    closeModal();
+    renderObjectifs();
+
+    try {
+      await loadRemoteData(getDataKeysForPage('objectifs'));
+      renderObjectifs();
+    } catch {
+      renderObjectifs();
+    }
+  } catch (error) {
+    await handleApiError(error, { page: 'objectifs', toast: true, inline: false });
+  } finally {
+    setAppLoading(false);
+  }
+}
+
+// ===========================
+// EXPORT PDF
+// ===========================
+function renderExport() {
+  const content = document.getElementById('pageContent');
+  content.innerHTML = `
+    <div class="card" style="max-width:600px">
+      <div class="chart-title" style="margin-bottom:20px"><i class="fa-solid fa-file-pdf ui-fa"></i> Export PDF des Transactions</div>
+      <div class="form-group"><label class="form-label">Date dÃ©but</label><input class="form-input" id="exportDeb" type="date" value="${new Date().toISOString().split('T')[0].slice(0,7)+'-01'}"></div>
+      <div class="form-group"><label class="form-label">Date fin</label><input class="form-input" id="exportFin" type="date" value="${new Date().toISOString().split('T')[0]}"></div>
+      <div class="form-group"><label class="form-label">Filtrer par Entreprise</label>
+        <select class="form-input" id="exportEnt">
+          <option value="">Toutes les entreprises</option>
+          ${DB.entreprises.map(e=>`<option value="${e.id}">${e.nom}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Filtrer par Livreur</label>
+        <select class="form-input" id="exportLiv">
+          <option value="">Tous les livreurs</option>
+          ${DB.users.filter(u=>normalizeRole(u.role)==='livreur').map(l=>`<option value="${l.id}">${l.nom}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Type de contenu</label>
+        <select class="form-input" id="exportType">
+          <option value="commandes">Commandes</option>
+          <option value="transactions">Transactions</option>
+          <option value="complet">Rapport Complet</option>
+        </select>
+      </div>
+      <div class="divider"></div>
+      <button class="btn btn-primary" onclick="generatePDF()" style="width:100%;justify-content:center"><i class="fa-solid fa-download ui-fa"></i> GÃ©nÃ©rer le PDF</button>
+      <button class="btn btn-danger" onclick="openResetDatabaseModal()" style="width:100%;justify-content:center;margin-top:10px"><i class="fa-solid fa-trash ui-fa"></i> Remise a zero (BDD)</button>
+      <div style="font-size:12px;color:var(--text3);margin-top:8px">Supprime commandes, transactions, objectifs, entreprises et utilisateurs non-admin.</div>
+    </div>
+  `;
+}
+
+function generatePDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const deb = document.getElementById('exportDeb').value;
+  const fin = document.getElementById('exportFin').value;
+  const entId = document.getElementById('exportEnt').value ? normalizeId(document.getElementById('exportEnt').value) : null;
+  const livId = document.getElementById('exportLiv').value ? normalizeId(document.getElementById('exportLiv').value) : null;
+  const type = document.getElementById('exportType').value;
+
+  let cmds = DB.commandes.filter(c => c.date >= deb && c.date <= fin);
+  if (entId != null) cmds = cmds.filter(c=>String(c.entrepriseId)===String(entId));
+  if (livId != null) cmds = cmds.filter(c=>String(c.livreurId)===String(livId));
+
+  let txns = DB.transactions.filter(t => t.date >= deb && t.date <= fin);
+  if (entId != null) txns = txns.filter(t=>String(t.entrepriseId)===String(entId));
+
+  const totalRev = txns.filter(t=>t.type==='revenu').reduce((s,t)=>s+t.montant,0);
+  const totalDep = txns.filter(t=>t.type==='depense').reduce((s,t)=>s+t.montant,0);
+
+  // Header
+  doc.setFillColor(249, 115, 22);
+  doc.rect(0, 0, 210, 30, 'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(20);
+  doc.text('DeliverPro â€” Rapport', 20, 18);
+  doc.setFontSize(10);
+  doc.text(`Du ${deb} au ${fin}`, 140, 18);
+
+  // Summary
+  doc.setTextColor(30,30,30);
+  doc.setFontSize(14);
+  doc.text('RÃ‰SUMÃ‰ FINANCIER', 20, 45);
+  doc.setFontSize(11);
+  doc.text(`Revenus totaux: ${formatMoney(totalRev)}`, 20, 58);
+  doc.text(`DÃ©penses totales: ${formatMoney(totalDep)}`, 20, 66);
+  doc.text(`BÃ©nÃ©fice net: ${formatMoney(totalRev-totalDep)}`, 20, 74);
+  doc.text(`Nombre de commandes: ${cmds.length}`, 20, 82);
+
+  doc.setFillColor(240,240,240);
+  doc.rect(15, 90, 180, 0.5, 'F');
+
+  // Table
+  if (type === 'commandes' || type === 'complet') {
+    doc.setFontSize(12);
+    doc.text('COMMANDES', 20, 100);
+    let y = 112;
+    doc.setFontSize(9);
+    doc.setFillColor(249,115,22);
+    doc.rect(15, 104, 180, 7, 'F');
+    doc.setTextColor(255,255,255);
+    doc.text('#', 18, 109.5);
+    doc.text('Client', 28, 109.5);
+    doc.text('Entreprise', 80, 109.5);
+    doc.text('Montant', 135, 109.5);
+    doc.text('Statut', 162, 109.5);
+    doc.text('Date', 185, 109.5);
+    doc.setTextColor(30,30,30);
+
+    cmds.forEach((c, i) => {
+      if (y > 265) { doc.addPage(); y = 20; }
+      if (i%2===0) { doc.setFillColor(248,248,248); doc.rect(15, y-5, 180, 7, 'F'); }
+      const ent = DB.entreprises.find(e=>e.id===c.entrepriseId);
+      doc.text(`${c.id}`, 18, y);
+      doc.text(c.clientNom.substring(0,20), 28, y);
+      doc.text((ent?.nom||'-').substring(0,20), 80, y);
+      doc.text(`${formatMoney(c.prix)}`, 135, y);
+      doc.text(c.statut, 162, y);
+      doc.text(c.date, 185, y);
+      y += 8;
+    });
+  }
+
+  // Footer
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let i=1; i<=pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(9);
+    doc.setTextColor(150,150,150);
+    doc.text(`DeliverPro â€” GÃ©nÃ©rÃ© le ${new Date().toLocaleDateString('fr-FR')} â€” Page ${i}/${pageCount}`, 105, 290, null, null, 'center');
+  }
+
+  doc.save(`DeliverPro_Rapport_${deb}_${fin}.pdf`);
+  showToast('PDF gÃ©nÃ©rÃ© avec succÃ¨s !', 'success');
+}
+
+
+function openResetDatabaseModal() {
+  showModal('Remise a zero Base de donnees', `
+    <div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation ui-fa"></i> Action irreversible</div>
+    <div style="color:var(--text2);font-size:13px;line-height:1.45">
+      Cette action supprime toutes les donnees metier:
+      <strong>commandes</strong>, <strong>transactions</strong>, <strong>objectifs</strong>,
+      <strong>entreprises</strong> et <strong>utilisateurs non-admin</strong>.
+      Le compte admin connecte est conserve.
+    </div>
+    <div class="form-group" style="margin-top:16px">
+      <label class="form-label">Tape RESET pour confirmer</label>
+      <input class="form-input" id="resetConfirmInput" placeholder="RESET">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-danger" onclick="confirmResetDatabase()">Confirmer la remise a zero</button>
+    </div>
+  `);
+}
+
+async function confirmResetDatabase() {
+  const val = (document.getElementById('resetConfirmInput')?.value || '').trim().toUpperCase();
+  if (val !== 'RESET') {
+    showToast('Confirmation invalide. Tape RESET.', 'error');
+    return;
+  }
+
+  setAppLoading(true, 'Remise a zero base de donnees...');
+  try {
+    const targets = [
+      { listPath: '/api/transactions/' },
+      { listPath: '/api/commandes/' },
+      { listPath: '/api/objectifs/' },
+      { listPath: '/api/entreprises/' },
+    ];
+
+    for (const target of targets) {
+      const list = normalizeList(await apiRequest(target.listPath));
+      for (const item of list) {
+        if (!item?.id) continue;
+        await apiRequest(`${target.listPath}${item.id}/`, { method: 'DELETE' });
+      }
+    }
+
+    const users = normalizeList(await apiRequest('/api/users/')).map(mapUser);
+    const currentUserId = currentUser?.id == null ? '' : String(currentUser.id);
+    const currentUserEmail = (currentUser?.email || '').trim().toLowerCase();
+    for (const user of users) {
+      if (!user?.id) continue;
+      const userId = String(user.id);
+      const userEmail = (user.email || '').trim().toLowerCase();
+      const isAdmin = normalizeRole(user.role) === 'admin';
+      const isCurrent = (currentUserId && userId === currentUserId) || (currentUserEmail && userEmail === currentUserEmail);
+      if (isAdmin || isCurrent) continue;
+      await apiRequest(`/api/users/${user.id}/`, { method: 'DELETE' });
+    }
+
+    LOCAL_OVERLAY = createEmptyLocalOverlay();
+    persistLocalOverlay();
+
+    await loadRemoteData(Object.keys(DATASET_CONFIG));
+    closeModal();
+    showToast('Base remise a zero avec succes', 'success');
+    await navigateTo(currentPage || 'dashboard');
+  } catch (error) {
+    await handleApiError(error, { page: currentPage || 'dashboard', toast: true, inline: false });
+  } finally {
+    setAppLoading(false);
+  }
+}
+
+
+// ===========================
+// UTILITIES
+// ===========================
+function formatMoney(n) {
+  const amount = toNumber(n);
+  return `${amount.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${CURRENCY_LABEL}`;
+}
+
+function statusBadge(s) {
+  const map = { 'en attente':'badge-pending', 'en cours':'badge-progress', 'livrÃ©e':'badge-delivered', 'payÃ©e':'badge-paid' };
+  const icons = { 'en attente':'<i class="fa-solid fa-hourglass-half ui-fa"></i>', 'en cours':'<i class="fa-solid fa-truck-fast ui-fa"></i>', 'livrÃ©e':'<i class="fa-solid fa-circle-check ui-fa"></i>', 'payÃ©e':'<i class="fa-solid fa-cash-register ui-fa"></i>' };
+  return `<span class="badge ${map[s]||''}">${icons[s]||''} ${s}</span>`;
+}
+
+function showModal(title, body) {
+  document.getElementById('modalContent').innerHTML = `<div class="modal-title">${title}</div>${body}`;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
+
+document.getElementById('modalOverlay').addEventListener('click', function(e) { if (e.target===this) closeModal(); });
+
+function showToast(msg, type='success') {
+  const t = document.createElement('div');
+  t.className = `toast-item toast-${type}`;
+  t.innerHTML = `<div class="toast-icon">${type==='success'?'<i class="fa-solid fa-circle-check ui-fa"></i>':'<i class="fa-solid fa-circle-xmark ui-fa"></i>'}</div><div class="toast-text">${msg}</div>`;
+  document.getElementById('toast').appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// Pre-fill login
+setRole('admin');
+tryAutoLogin();
+</script>
+</body>
+</html>
+
+
+
+
+
