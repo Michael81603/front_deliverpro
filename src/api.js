@@ -13,23 +13,18 @@ const SHOULD_USE_VITE_PROXY =
 const REQUEST_TIMEOUT_MS = Number(import.meta.env?.VITE_API_TIMEOUT_MS || 20000);
 
 export const PAGE_TITLES = {
-  dashboard: 'Dashboard Global',
-  commandes: 'Gestion des Commandes',
+  dashboard: 'Dashboard Finance',
   entreprises: 'Gestion des Entreprises',
   finances: 'Gestion Financiere',
   objectifs: 'Objectifs & Budget',
   users: 'Gestion des Utilisateurs',
   export: 'Export PDF',
-  'livreur-dashboard': 'Mon Dashboard',
-  'livreur-commandes': 'Mes Commandes',
-  'livreur-history': 'Historique Paiements',
 };
 
 export function createEmptyDB() {
   return {
     users: [],
     entreprises: [],
-    commandes: [],
     transactions: [],
     objectifs: [],
   };
@@ -48,14 +43,12 @@ export function isValidEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizeEmail(value));
 }
 
-export function normalizeRole(value, fallback = 'livreur') {
+export function normalizeRole(value, fallback = 'admin') {
   const raw = (value || '').toString().trim().toLowerCase();
   if (!raw) return fallback;
   if (raw === '1') return 'admin';
-  if (raw === '2') return 'livreur';
   if (['admin', 'administrateur', 'administrator', 'manager', 'staff'].includes(raw)) return 'admin';
-  if (['livreur', 'courier', 'delivery', 'driver'].includes(raw)) return 'livreur';
-  return raw;
+  return fallback;
 }
 
 export function normalizeTransactionType(value, fallback = 'depense') {
@@ -66,26 +59,11 @@ export function normalizeTransactionType(value, fallback = 'depense') {
   return fallback;
 }
 
-export function normalizeStatus(value) {
-  const raw = (value || '').toString().trim().toLowerCase();
-  if (raw === 'livrã©e') return 'livrée';
-  if (raw === 'payã©e') return 'payée';
-  if (raw === 'livree') return 'livrée';
-  if (raw === 'payee') return 'payée';
-  if (raw === 'en_attente') return 'en attente';
-  if (raw === 'en_cours') return 'en cours';
-  return raw || 'en attente';
-}
-
-export function toApiStatus(value) {
-  return normalizeStatus(value);
-}
-
 export function normalizeList(payload) {
   if (Array.isArray(payload)) return payload;
   if (!payload || typeof payload !== 'object') return [];
 
-  const preferredKeys = ['results', 'users', 'data', 'items', 'livreurs', 'drivers', 'couriers'];
+  const preferredKeys = ['results', 'users', 'data', 'items'];
   const collected = [];
 
   for (const key of preferredKeys) {
@@ -144,8 +122,7 @@ export function mapUser(raw = {}) {
   const root = asObject(raw);
   const source = root.user && typeof root.user === 'object' ? root.user : root;
   const inferredAdmin = source.is_staff === true || source.is_superuser === true || source.admin === true;
-  const inferredLivreur = source.is_livreur === true || source.is_driver === true || source.delivery === true;
-  const fallbackRole = inferredAdmin ? 'admin' : 'livreur';
+  const fallbackRole = inferredAdmin ? 'admin' : 'admin';
   const roleValue =
     source.role ??
     source.user_role ??
@@ -153,7 +130,7 @@ export function mapUser(raw = {}) {
     source.role_id ??
     source.user_type ??
     source?.profile?.role ??
-    (inferredLivreur ? 'livreur' : '');
+    '';
 
   return {
     id: normalizeId(source.id ?? source.user_id ?? source.pk ?? null),
@@ -176,34 +153,15 @@ export function mapEntreprise(raw = {}) {
   };
 }
 
-export function mapCommande(raw = {}) {
-  const source = asObject(raw);
-  return {
-    id: normalizeId(source.id),
-    entrepriseId: pickId(source.entreprise_id ?? source.entrepriseId ?? source.entreprise),
-    entrepriseNom: source.entreprise_nom || source.entrepriseNom || source.entreprise_name || '',
-    livreurId: pickId(source.livreur_id ?? source.livreurId ?? source.livreur),
-    livreurNom: source.livreur_nom || source.livreurNom || source.livreur_name || '',
-    clientNom: source.client_nom || source.clientNom || '',
-    adresse: source.adresse || '',
-    telephone: source.telephone || '',
-    prix: toNumber(source.prix),
-    coutLivraison: toNumber(source.cout_livraison ?? source.coutLivraison),
-    depense: toNumber(source.depense),
-    statut: normalizeStatus(source.statut),
-    date: (source.date || new Date().toISOString().split('T')[0]).toString().slice(0, 10),
-    datePaiement: source.date_paiement || source.datePaiement || null,
-  };
-}
-
 export function mapTransaction(raw = {}) {
   const source = asObject(raw);
   return {
     id: normalizeId(source.id),
     type: normalizeTransactionType(source.type),
+    categorie: source.categorie || 'autre',
     montant: toNumber(source.montant),
     label: source.label || '',
-    commandeId: pickId(source.commande_id ?? source.commandeId ?? source.commande),
+    description: source.description || '',
     entrepriseId: pickId(source.entreprise_id ?? source.entrepriseId ?? source.entreprise),
     entrepriseNom: source.entreprise_nom || source.entrepriseNom || source.entreprise_name || '',
     userNom: source.user_nom || source.userNom || source.user_name || '',
@@ -213,12 +171,31 @@ export function mapTransaction(raw = {}) {
 
 export function mapObjectif(raw = {}) {
   const source = asObject(raw);
+  const progression = asObject(source.progression);
   return {
     id: normalizeId(source.id),
     montant: toNumber(source.montant),
     periode: source.periode || 'mensuel',
     type: normalizeTransactionType(source.type, 'revenu'),
+    categorie: source.categorie || '',
+    entrepriseId: pickId(source.entreprise_id ?? source.entrepriseId ?? source.entreprise),
+    entrepriseNom: source.entreprise_nom || source.entrepriseNom || '',
     label: source.label || `Objectif ${source.type || ''}`.trim(),
+    dateDebut: (source.date_debut || source.dateDebut || progression.periode_debut || '').toString().slice(0, 10),
+    dateFin: (source.date_fin || source.dateFin || progression.periode_fin || '').toString().slice(0, 10),
+    seuilAlerte: toNumber(source.seuil_alerte ?? source.seuilAlerte ?? 80),
+    notificationEmail: source.notification_email ?? source.notificationEmail ?? true,
+    progression: {
+      total: toNumber(progression.total),
+      objectif: toNumber(progression.objectif ?? source.montant),
+      pourcentage: toNumber(progression.pourcentage),
+      seuilAlerte: toNumber(progression.seuil_alerte ?? source.seuil_alerte ?? 80),
+      depasse: Boolean(progression.depasse),
+      reste: toNumber(progression.reste),
+      statut: progression.statut || '',
+      periodeDebut: (progression.periode_debut || source.date_debut || '').toString().slice(0, 10),
+      periodeFin: (progression.periode_fin || source.date_fin || '').toString().slice(0, 10),
+    },
   };
 }
 
@@ -344,8 +321,18 @@ export async function transportRequest({ url, method = 'GET', headers = {}, body
     }
   };
 
-  if (HAS_DESKTOP_BRIDGE && responseType !== 'blob') {
-    return withTimeout(window.desktopAPI.request({ url: requestUrl, method, headers, body }));
+  if (HAS_DESKTOP_BRIDGE) {
+    const desktopResponse = await withTimeout(window.desktopAPI.request({ url: requestUrl, method, headers, body, responseType }));
+    if (responseType === 'blob' && desktopResponse?.isBase64) {
+      const binary = atob(desktopResponse.data || '');
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      return {
+        ...desktopResponse,
+        data: new Blob([bytes], { type: desktopResponse.contentType || 'application/octet-stream' }),
+      };
+    }
+    return desktopResponse;
   }
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   let abortTimer = null;
@@ -452,17 +439,13 @@ export async function apiRequest(
 export function getDataKeysForPage(page) {
   const byPage = {
     dashboard: [],
-    commandes: ['commandes', 'entreprises', 'users'],
-    entreprises: ['entreprises', 'commandes', 'transactions'],
+    entreprises: ['entreprises', 'transactions'],
     finances: ['transactions', 'entreprises'],
-    objectifs: ['objectifs', 'transactions'],
+    objectifs: ['objectifs', 'transactions', 'entreprises'],
     users: ['users'],
-    export: ['entreprises', 'users', 'commandes', 'transactions'],
-    'livreur-dashboard': ['commandes'],
-    'livreur-commandes': ['commandes'],
-    'livreur-history': [],
+    export: ['entreprises', 'users', 'transactions'],
   };
-  return byPage[page] || ['entreprises', 'commandes', 'transactions'];
+  return byPage[page] || ['entreprises', 'transactions'];
 }
 
 function normalizeApiUrl(value) {
@@ -690,31 +673,9 @@ export async function fetchCollection(path, requestFn, maxPages = 80) {
   return items;
 }
 
-async function fetchAdditionalLivreurs(requestFn) {
-  const candidatePaths = [
-    '/api/users/?role=livreur',
-    '/api/users/?type=livreur',
-    '/api/livreurs/',
-    '/api/drivers/',
-    '/api/couriers/',
-  ];
-
-  for (const path of candidatePaths) {
-    try {
-      const payload = await fetchCollection(path, requestFn, 20);
-      const mapped = safeMapList(payload, mapUser).filter((u) => normalizeRole(u.role) === 'livreur');
-      if (mapped.length) return mapped;
-    } catch {
-      // Ignore fallback path failure.
-    }
-  }
-  return [];
-}
-
 const DATASET_CONFIG = {
   users: { path: '/api/users/', mapper: mapUser },
   entreprises: { path: '/api/entreprises/', mapper: mapEntreprise },
-  commandes: { path: '/api/commandes/', mapper: mapCommande },
   transactions: { path: '/api/transactions/', mapper: mapTransaction },
   objectifs: { path: '/api/objectifs/', mapper: mapObjectif },
 };
@@ -731,11 +692,6 @@ export async function loadRemoteData(keys, requestFn) {
 
       if (key === 'users') {
         mapped = dedupeUsers(mapped);
-        const hasLivreur = mapped.some((u) => normalizeRole(u.role) === 'livreur');
-        if (!hasLivreur) {
-          const extraLivreurs = await fetchAdditionalLivreurs(requestFn);
-          if (extraLivreurs.length) mapped = dedupeUsers([...mapped, ...extraLivreurs]);
-        }
       }
 
       return [key, mapped];
@@ -745,19 +701,13 @@ export async function loadRemoteData(keys, requestFn) {
   return Object.fromEntries(result);
 }
 
-export function buildCommandePayload(data) {
-  return {
-    entreprise: data.entrepriseId,
-    livreur: data.livreurId ?? null,
-    client_nom: data.clientNom,
-    adresse: data.adresse,
-    telephone: data.telephone,
-    prix: toNumber(data.prix),
-    cout_livraison: toNumber(data.coutLivraison),
-    depense: toNumber(data.depense),
-    statut: toApiStatus(data.statut),
-    date: data.date,
-  };
+export async function loadTransactionsByRange(requestFn, { dateDebut = '', dateFin = '' } = {}) {
+  const params = new URLSearchParams();
+  if (dateDebut) params.set('date_debut', dateDebut);
+  if (dateFin) params.set('date_fin', dateFin);
+  const path = `/api/transactions/${params.toString() ? `?${params.toString()}` : ''}`;
+  const payload = await fetchCollection(path, requestFn);
+  return safeMapList(payload, mapTransaction);
 }
 
 export function buildEntreprisePayload(data) {
@@ -774,7 +724,7 @@ export function buildUserPayload(data) {
     email: normalizeEmail(data.email),
     password: data.password || '',
     telephone: (data.telephone || '').trim(),
-    role: normalizeRole(data.role || 'livreur'),
+    role: 'admin',
     actif: data.actif !== false,
   };
 }
@@ -803,7 +753,7 @@ function buildFallbackUser(authState, loginPayload = null, emailHint = '') {
     id: payloadUser?.id ?? payloadUser?.user_id ?? (Number.isFinite(numericId) ? numericId : idFromClaims),
     nom: payloadUser?.nom || payloadUser?.name || claims.nom || claims.name || claims.username || emailHint.split('@')[0] || 'Utilisateur',
     email: payloadUser?.email || claims.email || emailHint || '',
-    role: payloadUser?.role || claims.role || 'livreur',
+    role: payloadUser?.role || claims.role || 'admin',
     actif: payloadUser?.actif !== false,
     telephone: payloadUser?.telephone || claims.telephone || '',
   });
@@ -823,15 +773,6 @@ export async function resolveCurrentUser(requestFn, authState, loginPayload = nu
   }
 }
 
-export function statusBadgeClass(status) {
-  const normalized = normalizeStatus(status);
-  if (normalized === 'en attente') return 'badge-pending';
-  if (normalized === 'en cours') return 'badge-progress';
-  if (normalized === 'livrée') return 'badge-delivered';
-  if (normalized === 'payée') return 'badge-paid';
-  return 'badge-pending';
-}
-
 export function getStats(db) {
   const revenues = (db.transactions || [])
     .filter((t) => normalizeTransactionType(t.type) === 'revenu')
@@ -839,23 +780,16 @@ export function getStats(db) {
   const depenses = (db.transactions || [])
     .filter((t) => normalizeTransactionType(t.type) === 'depense')
     .reduce((sum, t) => sum + toNumber(t.montant), 0);
-  const commandes = db.commandes || [];
-  const livrees = commandes.filter((c) => ['livrée', 'payée'].includes(normalizeStatus(c.statut))).length;
-  const enAttente = commandes.filter((c) => normalizeStatus(c.statut) === 'en attente').length;
-
   return {
     revenues,
     depenses,
     benefice: revenues - depenses,
-    nbCommandes: commandes.length,
-    nbLivrees: livrees,
-    nbEnAttente: enAttente,
+    nbTransactions: (db.transactions || []).length,
   };
 }
 
 export function getStatsForEntreprise(db, entrepriseId) {
   const eidKey = String(entrepriseId);
-  const commandes = (db.commandes || []).filter((c) => String(c.entrepriseId) === eidKey);
   const txns = (db.transactions || []).filter((t) => String(t.entrepriseId) === eidKey);
   const rev = txns
     .filter((t) => normalizeTransactionType(t.type) === 'revenu')
@@ -863,7 +797,7 @@ export function getStatsForEntreprise(db, entrepriseId) {
   const dep = txns
     .filter((t) => normalizeTransactionType(t.type) === 'depense')
     .reduce((sum, t) => sum + toNumber(t.montant), 0);
-  return { rev, dep, benefice: rev - dep, nb: commandes.length };
+  return { rev, dep, benefice: rev - dep, nb: txns.length };
 }
 
 export function formatMoney(value) {

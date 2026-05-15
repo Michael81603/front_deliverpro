@@ -1,11 +1,11 @@
-export default function LoginScreen({ loginForm, onChange, onSubmit }) {
+export default function LoginScreen({ loginForm, onChange, onSubmit, apiOrigin }) {
   return (
     <div id="loginScreen">
       <div className="login-card">
         <div className="login-logo">
-          <i className="fa-solid fa-truck-fast ui-fa" /> DeliverPro
+          <i className="fa-solid fa-chart-line ui-fa" /> DeliverPro
         </div>
-        <div className="login-sub">Systeme de Gestion Livraison & Finance</div>
+        <div className="login-sub">Systeme de Gestion Financiere</div>
         <div className="login-tabs">
           <div className="login-tab active">
             <i className="fa-solid fa-user ui-fa" /> Admin
@@ -20,7 +20,7 @@ export default function LoginScreen({ loginForm, onChange, onSubmit }) {
               type="email"
               value={loginForm.email}
               onChange={(e) => onChange((prev) => ({ ...prev, email: e.target.value }))}
-              placeholder="admin@deliverpro.com"
+              placeholder="rakezyadiams@gmail.com"
               autoComplete="email"
               required
             />
@@ -41,9 +41,8 @@ export default function LoginScreen({ loginForm, onChange, onSubmit }) {
           <button className="btn-login" type="submit">Se connecter</button>
         </form>
         <div className="login-hint">
-          Desktop: <span>connexion admin uniquement</span>
-          <br />
-          Livreur: <span>utiliser l application mobile</span>
+          Acces: <span>administration financiere uniquement</span>
+          {apiOrigin ? <small>API: {apiOrigin}</small> : null}
         </div>
       </div>
     </div>

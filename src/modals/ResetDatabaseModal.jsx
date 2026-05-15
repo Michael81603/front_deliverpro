@@ -10,7 +10,7 @@ export default function ResetDatabaseModal({ onClose, onConfirm }) {
         <i className="fa-solid fa-triangle-exclamation ui-fa" /> Action irreversible
       </div>
       <div className="small-text">
-        Cette action supprime commandes, transactions, objectifs, entreprises et utilisateurs non-admin.
+        Cette action supprime transactions, objectifs, entreprises et utilisateurs secondaires.
       </div>
       <div className="form-group">
         <label className="form-label">Tape RESET pour confirmer</label>

@@ -7,7 +7,7 @@ export default function UserModal({ onClose, onSubmit }) {
     email: '',
     password: '',
     telephone: '',
-    role: 'livreur',
+    role: 'admin',
     actif: true,
   });
 
@@ -36,13 +36,6 @@ export default function UserModal({ onClose, onSubmit }) {
           <input className="form-input" value={form.telephone} onChange={(e) => setForm((p) => ({ ...p, telephone: e.target.value }))} />
         </div>
         <div className="form-grid">
-          <div>
-            <label className="form-label">Role</label>
-            <select className="form-input" value={form.role} onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}>
-              <option value="livreur">Livreur</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
           <div>
             <label className="form-label">Statut</label>
             <select className="form-input" value={form.actif ? 'true' : 'false'} onChange={(e) => setForm((p) => ({ ...p, actif: e.target.value === 'true' }))}>

@@ -1,6 +1,5 @@
 import Modal from '../components/Modal';
-import StatusBadge from '../components/StatusBadge';
-import { formatMoney, getStatsForEntreprise, toNumber } from '../api';
+import { formatMoney, getStatsForEntreprise, normalizeTransactionType, toNumber } from '../api';
 
 export default function EntrepriseStatsModal({ entreprise, db, dashboard = null, onClose }) {
   if (!entreprise) return null;
@@ -9,17 +8,17 @@ export default function EntrepriseStatsModal({ entreprise, db, dashboard = null,
   const revenus = toNumber(dashboard?.totaux_periode?.revenus ?? dashboard?.stats?.revenus ?? localStats.rev);
   const depenses = toNumber(dashboard?.totaux_periode?.depenses ?? dashboard?.stats?.depenses ?? localStats.dep);
   const benefice = toNumber(dashboard?.totaux_periode?.benefice ?? dashboard?.stats?.benefice ?? (revenus - depenses));
-
-  const commandes = Array.isArray(dashboard?.commandes_recentes)
-    ? dashboard.commandes_recentes.map((item) => ({
-        id: item.id,
-        clientNom: item.client_nom || item.clientNom || '-',
-        prix: toNumber(item.prix),
-        statut: item.statut || '',
-      }))
-    : (db.commandes || []).filter((c) => String(c.entrepriseId) === String(entreprise.id));
-
   const periode = dashboard?.periode || null;
+  const transactions = Array.isArray(dashboard?.transactions_recentes)
+    ? dashboard.transactions_recentes.map((txn) => ({
+        id: txn.id,
+        type: txn.type,
+        label: txn.label,
+        montant: txn.montant,
+      }))
+    : (db.transactions || [])
+        .filter((txn) => String(txn.entrepriseId) === String(entreprise.id))
+        .slice(0, 10);
 
   return (
     <Modal title={`Dashboard - ${entreprise.nom}`} onClose={onClose}>
@@ -38,17 +37,23 @@ export default function EntrepriseStatsModal({ entreprise, db, dashboard = null,
         </div>
       </div>
       {periode ? <div className="small-text modal-list-title">Periode: {periode}</div> : null}
-      <div className="small-text modal-list-title">{commandes.length} commandes au total</div>
+      <div className="small-text modal-list-title">{transactions.length} transactions recentes</div>
       <div className="modal-list">
-        {commandes.slice(0, 10).map((commande) => (
-          <div key={commande.id} className="between-row list-row">
-            <span>{commande.clientNom}</span>
-            <div className="actions-row">
-              <span className="money-green">{formatMoney(commande.prix)}</span>
-              <StatusBadge status={commande.statut} />
+        {transactions.map((txn) => {
+          const isRevenue = normalizeTransactionType(txn.type) === 'revenu';
+          return (
+            <div key={txn.id} className="between-row list-row">
+              <span>{txn.label || '-'}</span>
+              <div className="actions-row">
+                <span className={isRevenue ? 'money-green' : 'money-red'}>{formatMoney(txn.montant)}</span>
+                <span className={`badge ${isRevenue ? 'badge-delivered' : 'badge-pending'}`}>
+                  {isRevenue ? 'Revenu' : 'Depense'}
+                </span>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
+        {!transactions.length ? <div className="empty-cell">Aucune transaction.</div> : null}
       </div>
       <div className="modal-footer">
         <button className="btn btn-secondary" type="button" onClick={onClose}>Fermer</button>

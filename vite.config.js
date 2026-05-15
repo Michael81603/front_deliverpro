@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
   const useDevProxy = (env.VITE_DEV_PROXY || 'true').toLowerCase() !== 'false';
 
   return {
+    base: './',
     plugins: [react()],
     server: {
       port: 5173,

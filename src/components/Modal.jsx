@@ -28,7 +28,7 @@ export default function Modal({ title, children, onClose }) {
         tabIndex={-1}
       >
         <div id={titleId} className="modal-title">{title}</div>
-        {children}
+        <div className="modal-content">{children}</div>
       </div>
     </div>
   );

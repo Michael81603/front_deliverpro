@@ -8,20 +8,16 @@ import {
   apiRequest,
   resolveCurrentUser,
   normalizeRole,
-  normalizeStatus,
   normalizeTransactionType,
   normalizeEmail,
   isValidEmail,
-  mapUser,
-  mapCommande,
-  mapTransaction,
-  normalizeList,
+  mapEntreprise,
   normalizeId,
   getDataKeysForPage,
   loadRemoteData,
+  loadTransactionsByRange,
   getStats,
   toNumber,
-  buildCommandePayload,
   buildEntreprisePayload,
   buildUserPayload,
 } from './api';
@@ -29,46 +25,58 @@ import LoginScreen from './components/LoginScreen';
 import ToastList from './components/ToastList';
 import LoadingOverlay from './components/LoadingOverlay';
 import DashboardPage from './pages/DashboardPage';
-import CommandesPage from './pages/CommandesPage';
 import UsersPage from './pages/UsersPage';
 import EntreprisesPage from './pages/EntreprisesPage';
 import FinancesPage from './pages/FinancesPage';
 import ObjectifsPage from './pages/ObjectifsPage';
 import ExportPage from './pages/ExportPage';
-import LivreurDashboardPage from './pages/LivreurDashboardPage';
-import LivreurCommandesPage from './pages/LivreurCommandesPage';
-import LivreurHistoryPage from './pages/LivreurHistoryPage';
-import CommandeModal from './modals/CommandeModal';
 import UserModal from './modals/UserModal';
 import EntrepriseModal from './modals/EntrepriseModal';
 import EntrepriseStatsModal from './modals/EntrepriseStatsModal';
 import TransactionModal from './modals/TransactionModal';
 import ObjectifModal from './modals/ObjectifModal';
 import ResetDatabaseModal from './modals/ResetDatabaseModal';
+import ChangePasswordModal from './modals/ChangePasswordModal';
 
 const ADMIN_NAV_ITEMS = [
-  { section: 'Principal' },
-  { id: 'dashboard', label: 'Dashboard Global', icon: 'fa-chart-pie' },
-  { id: 'commandes', label: 'Commandes', icon: 'fa-box' },
-  { section: 'Gestion' },
-  { id: 'users', label: 'Utilisateurs', icon: 'fa-users' },
+  { section: 'Pilotage' },
+  { id: 'dashboard', label: 'Dashboard Finance', icon: 'fa-chart-pie' },
+  { section: 'Societe' },
   { id: 'entreprises', label: 'Entreprises', icon: 'fa-building' },
+  { id: 'users', label: 'Utilisateurs', icon: 'fa-users' },
   { section: 'Finance' },
-  { id: 'finances', label: 'Finances', icon: 'fa-sack-dollar' },
+  { id: 'finances', label: 'Transactions', icon: 'fa-sack-dollar' },
   { id: 'objectifs', label: 'Objectifs & Budget', icon: 'fa-bullseye' },
   { id: 'export', label: 'Export PDF', icon: 'fa-file-pdf' },
 ];
 
-const LIVREUR_NAV_ITEMS = [
-  { section: 'Livreur' },
-  { id: 'livreur-dashboard', label: 'Mon Dashboard', icon: 'fa-chart-line' },
-  { id: 'livreur-commandes', label: 'Mes Commandes', icon: 'fa-truck-fast' },
-  { id: 'livreur-history', label: 'Historique Paiements', icon: 'fa-sack-dollar' },
-];
-
 function getInitialExportFilters() {
   const today = new Date().toISOString().split('T')[0];
-  return { deb: `${today.slice(0, 7)}-01`, fin: today, entId: '', livId: '', type: 'commandes' };
+  return { deb: `${today.slice(0, 7)}-01`, fin: today, entId: '', type: 'transactions' };
+}
+
+function getInitialFinanceFilters() {
+  const today = new Date().toISOString().split('T')[0];
+  return { mode: 'mois', date: today, mois: today.slice(0, 7) };
+}
+
+function getMonthEnd(monthValue) {
+  const [year, month] = String(monthValue || '').split('-').map(Number);
+  if (!Number.isFinite(year) || !Number.isFinite(month)) return '';
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+
+function getFinanceDateRange(filters) {
+  const today = new Date().toISOString().split('T')[0];
+  if (filters.mode === 'jour') {
+    const selectedDate = filters.date || today;
+    return { dateDebut: selectedDate, dateFin: selectedDate };
+  }
+  const selectedMonth = filters.mois || today.slice(0, 7);
+  return {
+    dateDebut: `${selectedMonth}-01`,
+    dateFin: getMonthEnd(selectedMonth),
+  };
 }
 
 function getStatusMessage(status, pageTitle) {
@@ -79,16 +87,12 @@ function getStatusMessage(status, pageTitle) {
   return `Erreur reseau sur ${pageTitle}.`;
 }
 
-function getDefaultPageForRole(role) {
-  return normalizeRole(role, 'admin') === 'admin' ? 'dashboard' : 'livreur-dashboard';
+function getDefaultPageForRole() {
+  return 'dashboard';
 }
 
-function isPageAllowedForRole(role, page) {
-  const normalizedRole = normalizeRole(role, 'admin');
-  if (normalizedRole === 'admin') {
-    return ['dashboard', 'commandes', 'users', 'entreprises', 'finances', 'objectifs', 'export'].includes(page);
-  }
-  return ['livreur-dashboard', 'livreur-commandes', 'livreur-history'].includes(page);
+function isPageAllowedForRole(page) {
+  return ['dashboard', 'users', 'entreprises', 'finances', 'objectifs', 'export'].includes(page);
 }
 
 function buildWsUrl(apiBase, accessToken) {
@@ -109,16 +113,13 @@ export default function App() {
   const [loginForm, setLoginForm] = useState({ email: '', password: '' });
   const [toasts, setToasts] = useState([]);
   const [pageError, setPageError] = useState(null);
-  const [cmdFilter, setCmdFilter] = useState('');
-  const [cmdSearch, setCmdSearch] = useState('');
   const [modal, setModal] = useState(null);
   const [exportFilters, setExportFilters] = useState(getInitialExportFilters);
+  const [financeFilters, setFinanceFilters] = useState(getInitialFinanceFilters);
   const [dashboardPeriod, setDashboardPeriod] = useState('mois');
   const [adminDashboard, setAdminDashboard] = useState(null);
-  const [dashboardRecentCommandes, setDashboardRecentCommandes] = useState([]);
-  const [livreurDashboard, setLivreurDashboard] = useState(null);
-  const [livreurHistory, setLivreurHistory] = useState([]);
   const [entrepriseDashboard, setEntrepriseDashboard] = useState(null);
+  const [desktopConfig, setDesktopConfig] = useState(null);
 
   const setAuthState = useCallback((nextAuth) => {
     persistAuth(nextAuth);
@@ -154,23 +155,31 @@ export default function App() {
     setCurrentUser(null);
     setDb(createEmptyDB());
     setCurrentPage('dashboard');
-    setCmdFilter('');
-    setCmdSearch('');
     setPageError(null);
     setModal(null);
     setAdminDashboard(null);
-    setDashboardRecentCommandes([]);
-    setLivreurDashboard(null);
-    setLivreurHistory([]);
     setEntrepriseDashboard(null);
   }, [setAuthState]);
+
+  useEffect(() => {
+    let active = true;
+    if (typeof window === 'undefined' || typeof window.desktopAPI?.getConfig !== 'function') return undefined;
+    window.desktopAPI.getConfig()
+      .then((config) => {
+        if (active) setDesktopConfig(config || null);
+      })
+      .catch(() => {
+        if (active) setDesktopConfig(null);
+      });
+    return () => { active = false; };
+  }, []);
 
   const logout = useCallback(async ({ remote = true } = {}) => {
     if (remote && auth.access) {
       try {
         await request('/api/auth/logout/', { method: 'POST', body: auth.refresh ? { refresh: auth.refresh } : {}, retry: false });
       } catch {
-        // ignore logout errors
+        // Ignore logout errors.
       }
     }
     clearSession();
@@ -203,48 +212,36 @@ export default function App() {
     });
   }, [currentUser, request]);
 
+  const loadFinanceData = useCallback(async () => {
+    const { dateDebut, dateFin } = getFinanceDateRange(financeFilters);
+    const [transactions, datasets] = await Promise.all([
+      loadTransactionsByRange(request, { dateDebut, dateFin }),
+      loadRemoteData(['entreprises'], request),
+    ]);
+    setDb((prev) => ({
+      ...prev,
+      ...datasets,
+      transactions,
+    }));
+  }, [financeFilters, request]);
+
   const loadAdminDashboard = useCallback(async (period = dashboardPeriod) => {
     const payload = await request(`/api/dashboard/?periode=${encodeURIComponent(period)}`);
     setAdminDashboard(payload || null);
   }, [dashboardPeriod, request]);
 
-  const loadDashboardPreview = useCallback(async () => {
-    const payload = await request('/api/commandes/?ordering=-date,-created_at&page_size=5&limit=5');
-    const preview = normalizeList(payload)
-      .map(mapCommande)
-      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
-      .slice(0, 5);
-    setDashboardRecentCommandes(preview);
-  }, [request]);
-
-  const loadLivreurDashboard = useCallback(async () => {
-    const payload = await request('/api/dashboard/livreur/');
-    setLivreurDashboard(payload || null);
-  }, [request]);
-
-  const loadLivreurHistory = useCallback(async () => {
-    const payload = await request('/api/transactions/my-history/');
-    setLivreurHistory(normalizeList(payload).map(mapTransaction));
-  }, [request]);
-
   const refreshCurrentPage = useCallback(async ({ withLoading = true } = {}) => {
     if (!currentUser) return;
-    const role = normalizeRole(currentUser.role, 'admin');
     const page = currentPage;
     if (withLoading) startLoading(`Chargement ${PAGE_TITLES[page] || page}...`);
     setPageError(null);
     try {
-      if (role === 'admin') {
-        if (page === 'dashboard') {
-          await loadAdminDashboard(dashboardPeriod);
-          loadDashboardPreview().catch(() => {});
-        } else {
-          await loadPageData(page);
-        }
+      if (page === 'dashboard') {
+        await loadAdminDashboard(dashboardPeriod);
+      } else if (page === 'finances') {
+        await loadFinanceData();
       } else {
-        if (page === 'livreur-history') await loadLivreurHistory();
-        else await loadPageData(page);
-        if (page === 'livreur-dashboard') await loadLivreurDashboard();
+        await loadPageData(page);
       }
     } catch (error) {
       await handleApiError(error, page);
@@ -257,9 +254,7 @@ export default function App() {
     dashboardPeriod,
     handleApiError,
     loadAdminDashboard,
-    loadDashboardPreview,
-    loadLivreurDashboard,
-    loadLivreurHistory,
+    loadFinanceData,
     loadPageData,
     startLoading,
     stopLoading,
@@ -307,23 +302,22 @@ export default function App() {
 
   useEffect(() => {
     if (!currentUser) return;
-    const role = normalizeRole(currentUser.role, 'admin');
-    if (!isPageAllowedForRole(role, currentPage)) {
-      setCurrentPage(getDefaultPageForRole(role));
+    if (!isPageAllowedForRole(currentPage)) {
+      setCurrentPage(getDefaultPageForRole(currentUser.role));
     }
   }, [currentPage, currentUser]);
 
   useEffect(() => {
     if (!currentUser) return;
     refreshCurrentPage({ withLoading: true });
-  }, [currentUser, currentPage, dashboardPeriod, refreshCurrentPage]);
+  }, [currentUser, currentPage, dashboardPeriod, financeFilters, refreshCurrentPage]);
 
   useEffect(() => {
     setIsSidebarOpen(false);
   }, [currentPage]);
 
   useEffect(() => {
-    if (!isSidebarOpen) return;
+    if (!isSidebarOpen) return undefined;
     const onKeyDown = (event) => {
       if (event.key === 'Escape') setIsSidebarOpen(false);
     };
@@ -340,7 +334,7 @@ export default function App() {
   }, [loadingCount]);
 
   useEffect(() => {
-    if (modal?.type !== 'entreprise-stats' || !modal.entreprise?.id || normalizeRole(currentUser?.role, 'admin') !== 'admin') {
+    if (modal?.type !== 'entreprise-stats' || !modal.entreprise?.id) {
       setEntrepriseDashboard(null);
       return;
     }
@@ -353,7 +347,7 @@ export default function App() {
         if (active) setEntrepriseDashboard(null);
       });
     return () => { active = false; };
-  }, [currentUser?.role, dashboardPeriod, modal?.entreprise?.id, modal?.type, request]);
+  }, [dashboardPeriod, modal?.entreprise?.id, modal?.type, request]);
 
   useEffect(() => {
     if (!currentUser || !auth.access || typeof WebSocket === 'undefined') return undefined;
@@ -361,39 +355,35 @@ export default function App() {
     let reconnectTimer = null;
     let refreshTimer = null;
     let closedManually = false;
-    const role = normalizeRole(currentUser.role, 'admin');
 
     const softRefresh = () => {
       window.clearTimeout(refreshTimer);
       refreshTimer = window.setTimeout(() => {
-        if (role === 'admin') {
-          if (currentPage === 'dashboard') {
-            loadAdminDashboard(dashboardPeriod).catch(() => {});
-            loadDashboardPreview().catch(() => {});
+        if (currentPage === 'dashboard') {
+          loadAdminDashboard(dashboardPeriod).catch(() => {});
+        } else {
+          if (currentPage === 'finances') {
+            loadFinanceData().catch(() => {});
           } else {
             loadPageData(currentPage).catch(() => {});
           }
-          if (modal?.type === 'entreprise-stats' && modal?.entreprise?.id) {
-            request(`/api/entreprises/${modal.entreprise.id}/dashboard/?periode=${encodeURIComponent(dashboardPeriod)}`)
-              .then((payload) => setEntrepriseDashboard(payload || null))
-              .catch(() => {});
-          }
-        } else {
-          if (currentPage === 'livreur-history') loadLivreurHistory().catch(() => {});
-          else loadPageData('livreur-commandes').catch(() => {});
-          if (currentPage === 'livreur-dashboard') loadLivreurDashboard().catch(() => {});
+        }
+        if (modal?.type === 'entreprise-stats' && modal?.entreprise?.id) {
+          request(`/api/entreprises/${modal.entreprise.id}/dashboard/?periode=${encodeURIComponent(dashboardPeriod)}`)
+            .then((payload) => setEntrepriseDashboard(payload || null))
+            .catch(() => {});
         }
       }, 350);
     };
 
     const connect = () => {
-      socket = new WebSocket(buildWsUrl(API_BASE_URL, auth.access));
+      socket = new WebSocket(buildWsUrl(desktopConfig?.apiOrigin || API_BASE_URL, auth.access));
       socket.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data || '{}');
           if (payload?.event && payload.event !== 'ws.connected') softRefresh();
         } catch {
-          // ignore malformed websocket payload
+          // Ignore malformed websocket payload.
         }
       };
       socket.onerror = () => {
@@ -417,10 +407,9 @@ export default function App() {
     currentPage,
     currentUser,
     dashboardPeriod,
+    desktopConfig?.apiOrigin,
     loadAdminDashboard,
-    loadDashboardPreview,
-    loadLivreurDashboard,
-    loadLivreurHistory,
+    loadFinanceData,
     loadPageData,
     modal?.entreprise?.id,
     modal?.type,
@@ -428,55 +417,12 @@ export default function App() {
   ]);
 
   const stats = useMemo(() => getStats(db), [db]);
-  const isAdmin = normalizeRole(currentUser?.role, 'admin') === 'admin';
-  const navItems = isAdmin ? ADMIN_NAV_ITEMS : LIVREUR_NAV_ITEMS;
-
   const usersSorted = useMemo(() => {
     const users = [...db.users];
-    users.sort((a, b) => {
-      const aRank = normalizeRole(a.role) === 'admin' ? 0 : 1;
-      const bRank = normalizeRole(b.role) === 'admin' ? 0 : 1;
-      if (aRank !== bRank) return aRank - bRank;
-      return (a.nom || a.email || '').localeCompare((b.nom || b.email || ''), 'fr', { sensitivity: 'base' });
-    });
+    users.sort((a, b) => (a.nom || a.email || '').localeCompare((b.nom || b.email || ''), 'fr', { sensitivity: 'base' }));
     return users;
   }, [db.users]);
-
-  const livreursEnregistres = useMemo(
-    () => usersSorted.filter((u) => normalizeRole(u.role, 'livreur') === 'livreur' && normalizeId(u.id) != null),
-    [usersSorted]
-  );
-
-  const livreursActifs = useMemo(
-    () => livreursEnregistres.filter((u) => u.actif !== false),
-    [livreursEnregistres]
-  );
-
-  const livreursPourCommande = useMemo(
-    () => (livreursActifs.length ? livreursActifs : livreursEnregistres),
-    [livreursActifs, livreursEnregistres]
-  );
-
-  const commandesFiltered = useMemo(() => {
-    let list = [...db.commandes];
-    if (cmdFilter) list = list.filter((c) => normalizeStatus(c.statut) === normalizeStatus(cmdFilter));
-    if (cmdSearch.trim()) {
-      const q = cmdSearch.trim().toLowerCase();
-      list = list.filter((item) =>
-        [item.id, item.clientNom, item.telephone, item.adresse, item.statut, item.date, item.entrepriseNom, item.livreurNom]
-          .join(' ')
-          .toLowerCase()
-          .includes(q));
-    }
-    return list;
-  }, [cmdFilter, cmdSearch, db.commandes]);
-
   const transactionsSorted = useMemo(() => [...db.transactions].sort((a, b) => String(b.date).localeCompare(String(a.date))), [db.transactions]);
-  const revObj = useMemo(() => db.objectifs.find((o) => normalizeTransactionType(o.type, 'revenu') === 'revenu'), [db.objectifs]);
-  const depObj = useMemo(() => db.objectifs.find((o) => normalizeTransactionType(o.type, 'depense') === 'depense'), [db.objectifs]);
-  const revPct = useMemo(() => (!revObj || toNumber(revObj.montant) <= 0 ? 0 : Math.min(100, (stats.revenues / toNumber(revObj.montant)) * 100)), [revObj, stats.revenues]);
-  const depPct = useMemo(() => (!depObj || toNumber(depObj.montant) <= 0 ? 0 : Math.min(100, (stats.depenses / toNumber(depObj.montant)) * 100)), [depObj, stats.depenses]);
-  const depAlert = !!depObj && stats.depenses > toNumber(depObj.montant);
 
   const handleLoginSubmit = useCallback(async (event) => {
     event.preventDefault();
@@ -517,51 +463,8 @@ export default function App() {
     });
   }, [auth, loginForm.email, loginForm.password, runWithLoading, setAuthState, showToast]);
 
-  const saveCommande = useCallback(async ({ id, data }) => {
-    const payload = {
-      ...data,
-      entrepriseId: normalizeId(data.entrepriseId),
-      livreurId: normalizeId(data.livreurId),
-      clientNom: (data.clientNom || '').trim(),
-      adresse: (data.adresse || '').trim(),
-      telephone: (data.telephone || '').trim(),
-      prix: toNumber(data.prix),
-      coutLivraison: toNumber(data.coutLivraison),
-      depense: toNumber(data.depense),
-      statut: normalizeStatus(data.statut),
-      date: data.date,
-    };
-    if (!payload.entrepriseId) return showToast('Selectionne une entreprise', 'error');
-    if (!payload.clientNom || payload.prix <= 0) return showToast('Veuillez remplir les champs requis', 'error');
-    if (!payload.livreurId) return showToast('Selectionne exactement 1 livreur pour la commande', 'error');
-    if (!payload.date) return showToast('Date de commande requise', 'error');
-    if (payload.coutLivraison < 0 || payload.depense < 0) return showToast('Les montants ne peuvent pas etre negatifs', 'error');
-
-    const existingCommande = id ? db.commandes.find((item) => String(item.id) === String(id)) : null;
-    const previousStatus = normalizeStatus(existingCommande?.statut);
-    const nextStatus = normalizeStatus(payload.statut);
-    const statusDelivered = normalizeStatus('livree');
-    const statusPaid = normalizeStatus('payee');
-    if (nextStatus === statusPaid && ![statusDelivered, statusPaid].includes(previousStatus)) {
-      return showToast('Une commande doit etre livree avant de passer au statut payee', 'error');
-    }
-
-    await runWithLoading(id ? 'Mise a jour commande...' : 'Creation commande...', async () => {
-      try {
-        if (id) await request(`/api/commandes/${id}/`, { method: 'PATCH', body: buildCommandePayload(payload) });
-        else await request('/api/commandes/', { method: 'POST', body: buildCommandePayload(payload) });
-        setModal(null);
-        showToast(id ? 'Commande modifiee avec succes' : 'Commande creee avec succes', 'success');
-        await loadPageData('commandes');
-        setCurrentPage('commandes');
-      } catch (error) {
-        await handleApiError(error, 'commandes');
-      }
-    });
-  }, [db.commandes, handleApiError, loadPageData, request, runWithLoading, showToast]);
-
   const saveUser = useCallback(async (data) => {
-    const payload = { ...data, email: normalizeEmail(data.email), role: normalizeRole(data.role || 'livreur') };
+    const payload = { ...data, email: normalizeEmail(data.email), role: 'admin' };
     if (!payload.nom || !payload.email || !payload.password) return showToast('Nom, email et mot de passe requis', 'error');
     if (!isValidEmail(payload.email)) return showToast('Email invalide. Exemple: nom@domaine.com', 'error');
     await runWithLoading('Creation utilisateur...', async () => {
@@ -576,6 +479,28 @@ export default function App() {
       }
     });
   }, [handleApiError, loadPageData, request, runWithLoading, showToast]);
+
+  const changePassword = useCallback(async ({ oldPassword, newPassword, confirmPassword }) => {
+    if (!oldPassword || !newPassword || !confirmPassword) return showToast('Tous les champs sont requis', 'error');
+    if (newPassword.length < 6) return showToast('Le nouveau mot de passe doit contenir au moins 6 caracteres', 'error');
+    if (newPassword !== confirmPassword) return showToast('Les deux nouveaux mots de passe ne correspondent pas', 'error');
+
+    await runWithLoading('Changement du mot de passe...', async () => {
+      try {
+        await request('/api/auth/change-password/', {
+          method: 'POST',
+          body: {
+            old_password: oldPassword,
+            new_password: newPassword,
+          },
+        });
+        setModal(null);
+        showToast('Mot de passe modifie', 'success');
+      } catch (error) {
+        showToast(error?.message || 'Impossible de changer le mot de passe', 'error');
+      }
+    });
+  }, [request, runWithLoading, showToast]);
 
   const saveEntreprise = useCallback(async ({ id, data }) => {
     const payload = buildEntreprisePayload(data);
@@ -603,79 +528,60 @@ export default function App() {
         setModal(null);
         showToast(id ? 'Entreprise modifiee' : 'Entreprise creee', 'success');
         setCurrentPage('entreprises');
-
-        loadRemoteData(['entreprises'], request)
-          .then((datasets) => {
-            if (datasets?.entreprises) {
-              setDb((prev) => ({ ...prev, entreprises: datasets.entreprises }));
-            }
-          })
-          .catch(() => {
-            // Do not surface a false blocking error when save already succeeded.
-          });
+        await loadPageData('entreprises');
       } catch (error) {
-        if (Number(error?.status || 0) >= 500) {
-          try {
-            const datasets = await loadRemoteData(['entreprises'], request);
-            const entreprises = datasets?.entreprises || [];
-            const normalizedNom = String(payload.nom || '').trim().toLowerCase();
-            const normalizedAdresse = String(payload.adresse || '').trim().toLowerCase();
-            const normalizedTel = String(payload.telephone || '').trim().toLowerCase();
-
-            const recovered = id
-              ? entreprises.find((ent) => String(ent.id) === String(id))
-              : entreprises.find((ent) => {
-                  const nom = String(ent.nom || '').trim().toLowerCase();
-                  const adresse = String(ent.adresse || '').trim().toLowerCase();
-                  const telephone = String(ent.telephone || '').trim().toLowerCase();
-                  return nom === normalizedNom && adresse === normalizedAdresse && telephone === normalizedTel;
-                });
-
-            if (recovered) {
-              setDb((prev) => ({ ...prev, entreprises }));
-              setModal(null);
-              showToast(id ? 'Entreprise modifiee (confirmee)' : 'Entreprise creee (confirmee)', 'success');
-              setCurrentPage('entreprises');
-              return;
-            }
-          } catch {
-            // keep default error handling below
-          }
-        }
         await handleApiError(error, 'entreprises');
       }
     });
-  }, [handleApiError, request, runWithLoading, showToast]);
+  }, [handleApiError, loadPageData, request, runWithLoading, showToast]);
 
   const saveTransaction = useCallback(async (data) => {
     const payload = {
       type: normalizeTransactionType(data.type, 'depense'),
+      categorie: data.categorie || 'autre',
       montant: toNumber(data.montant),
       label: (data.label || '').trim(),
+      description: (data.description || '').trim(),
       entreprise: normalizeId(data.entrepriseId),
       date: data.date,
     };
+    if (!payload.entreprise) return showToast('Selectionne une entreprise', 'error');
     if (!payload.label || payload.montant <= 0) return showToast('Champs requis', 'error');
     await runWithLoading(payload.type === 'revenu' ? 'Ajout revenu...' : 'Ajout depense...', async () => {
       try {
         await request('/api/transactions/', { method: 'POST', body: payload });
         setModal(null);
         showToast(payload.type === 'revenu' ? 'Revenu enregistre' : 'Depense enregistree', 'success');
-        await loadPageData('finances');
+        await loadFinanceData();
         setCurrentPage('finances');
       } catch (error) {
         await handleApiError(error, 'finances');
       }
     });
-  }, [handleApiError, loadPageData, request, runWithLoading, showToast]);
+  }, [handleApiError, loadFinanceData, request, runWithLoading, showToast]);
 
-  const saveObjectif = useCallback(async ({ id, type, montant }) => {
+  const saveObjectif = useCallback(async ({ id, type, categorie, entrepriseId, montant, label, dateDebut, dateFin, seuilAlerte, notificationEmail }) => {
     const amount = toNumber(montant);
+    const objectifType = normalizeTransactionType(type, 'revenu');
     if (amount <= 0) return showToast('Montant invalide', 'error');
+    if (!dateDebut || !dateFin) return showToast('Dates obligatoires', 'error');
+    if (dateFin < dateDebut) return showToast('La date fin doit etre apres la date debut', 'error');
+    const payload = {
+      montant: amount,
+      type: objectifType,
+      categorie: objectifType === 'depense' ? (categorie || null) : null,
+      entreprise: objectifType === 'revenu' ? (normalizeId(entrepriseId) || null) : null,
+      label: String(label || '').trim() || (objectifType === 'revenu' ? 'Objectif revenu' : 'Budget depenses'),
+      date_debut: dateDebut,
+      date_fin: dateFin,
+      periode: 'personnalise',
+      seuil_alerte: Math.min(Math.max(Math.round(toNumber(seuilAlerte || 80)), 1), 100),
+      notification_email: Boolean(notificationEmail),
+    };
     await runWithLoading('Mise a jour objectif...', async () => {
       try {
-        if (id) await request(`/api/objectifs/${id}/`, { method: 'PATCH', body: { montant: amount } });
-        else await request('/api/objectifs/', { method: 'POST', body: { montant: amount, type: normalizeTransactionType(type, 'revenu'), periode: 'mensuel', label: `Objectif ${type}` } });
+        if (id) await request(`/api/objectifs/${id}/`, { method: 'PATCH', body: payload });
+        else await request('/api/objectifs/', { method: 'POST', body: payload });
         setModal(null);
         showToast('Objectif mis a jour', 'success');
         await loadPageData('objectifs');
@@ -686,15 +592,16 @@ export default function App() {
     });
   }, [handleApiError, loadPageData, request, runWithLoading, showToast]);
 
-  const deleteCommande = useCallback(async (id) => {
-    if (!window.confirm('Supprimer cette commande ?')) return;
-    await runWithLoading('Suppression commande...', async () => {
+  const deleteObjectif = useCallback(async (objectif) => {
+    if (!objectif?.id) return;
+    if (!window.confirm(`Supprimer ${objectif.label || 'cet objectif'} ?`)) return;
+    await runWithLoading('Suppression objectif...', async () => {
       try {
-        await request(`/api/commandes/${id}/`, { method: 'DELETE' });
-        showToast('Commande supprimee', 'success');
-        await loadPageData('commandes');
+        await request(`/api/objectifs/${objectif.id}/`, { method: 'DELETE' });
+        showToast('Objectif supprime', 'success');
+        await loadPageData('objectifs');
       } catch (error) {
-        await handleApiError(error, 'commandes');
+        await handleApiError(error, 'objectifs');
       }
     });
   }, [handleApiError, loadPageData, request, runWithLoading, showToast]);
@@ -763,13 +670,12 @@ export default function App() {
             date_debut: dateDebut,
             date_fin: dateFin,
             entreprise_id: normalizeId(exportFilters.entId),
-            livreur_id: normalizeId(exportFilters.livId),
-            type: exportFilters.type || 'commandes',
+            type: exportFilters.type || 'transactions',
             signature_nom: currentUser?.nom || '',
           },
         });
 
-        const downloadName = `DeliverPro_${exportFilters.type || 'commandes'}_${dateDebut}_${dateFin}.pdf`;
+        const downloadName = `DeliverPro_finance_${dateDebut}_${dateFin}.pdf`;
         const blobUrl = window.URL.createObjectURL(blob);
         const anchor = document.createElement('a');
         anchor.href = blobUrl;
@@ -788,7 +694,6 @@ export default function App() {
     exportFilters.deb,
     exportFilters.entId,
     exportFilters.fin,
-    exportFilters.livId,
     exportFilters.type,
     handleApiError,
     request,
@@ -816,20 +721,17 @@ export default function App() {
     await runWithLoading('Remise a zero en cours...', async () => {
       try {
         const datasets = await loadRemoteData(
-          ['commandes', 'transactions', 'objectifs', 'entreprises', 'users'],
+          ['transactions', 'objectifs', 'entreprises', 'users'],
           request
         );
 
         const results = [];
-        results.push(await deleteMany(datasets.commandes, (id) => `/api/commandes/${id}/`));
         results.push(await deleteMany(datasets.transactions, (id) => `/api/transactions/${id}/`));
         results.push(await deleteMany(datasets.objectifs, (id) => `/api/objectifs/${id}/`));
         results.push(await deleteMany(datasets.entreprises, (id) => `/api/entreprises/${id}/`));
 
         const usersToDelete = (datasets.users || []).filter(
-          (user) =>
-            normalizeRole(user.role, 'livreur') !== 'admin' &&
-            String(user.id) !== String(currentUser?.id)
+          (user) => String(user.id) !== String(currentUser?.id)
         );
         results.push(await deleteMany(usersToDelete, (id) => `/api/users/${id}/`));
 
@@ -849,9 +751,7 @@ export default function App() {
         }
 
         setDb(createEmptyDB());
-        setDashboardRecentCommandes([]);
         setCurrentPage('dashboard');
-        await loadPageData('export');
         await loadAdminDashboard(dashboardPeriod);
       } catch (error) {
         await handleApiError(error, 'export');
@@ -862,224 +762,95 @@ export default function App() {
     dashboardPeriod,
     handleApiError,
     loadAdminDashboard,
-    loadPageData,
     request,
     runWithLoading,
     showToast,
   ]);
 
-  const runLivreurAction = useCallback(
-    async ({ commande, action, loadingLabel, successMessage }) => {
-      if (!commande?.id) return;
-      await runWithLoading(loadingLabel, async () => {
-        try {
-          await request(`/api/commandes/${commande.id}/${action}/`, { method: 'POST' });
-          showToast(successMessage, 'success');
-          await loadPageData('livreur-commandes');
-          await loadLivreurDashboard();
-          if (action === 'payer' || currentPage === 'livreur-history') {
-            await loadLivreurHistory();
-          }
-        } catch (error) {
-          await handleApiError(error, 'livreur-commandes');
-        }
-      });
-    },
-    [
-      currentPage,
-      handleApiError,
-      loadLivreurDashboard,
-      loadLivreurHistory,
-      loadPageData,
-      request,
-      runWithLoading,
-      showToast,
-    ]
-  );
-
-  const startCommande = useCallback(
-    async (commande) =>
-      runLivreurAction({
-        commande,
-        action: 'demarrer',
-        loadingLabel: 'Demarrage de la livraison...',
-        successMessage: 'Commande demarree',
-      }),
-    [runLivreurAction]
-  );
-
-  const deliverCommande = useCallback(
-    async (commande) =>
-      runLivreurAction({
-        commande,
-        action: 'livrer',
-        loadingLabel: 'Validation de la livraison...',
-        successMessage: 'Commande marquee comme livree',
-      }),
-    [runLivreurAction]
-  );
-
-  const payCommande = useCallback(
-    async (commande) => {
-      if (!commande?.id) return;
-      if (!window.confirm(`Confirmer le paiement de la commande #${commande.id} ?`)) return;
-      await runLivreurAction({
-        commande,
-        action: 'payer',
-        loadingLabel: 'Enregistrement du paiement...',
-        successMessage: 'Paiement enregistre et revenu ajoute',
-      });
-    },
-    [runLivreurAction]
-  );
-
-  const livreurs = useMemo(() => [...livreursEnregistres], [livreursEnregistres]);
-
-  const livreurCommandesFiltered = useMemo(() => {
-    let list = [...db.commandes];
-    if (cmdFilter) list = list.filter((c) => normalizeStatus(c.statut) === normalizeStatus(cmdFilter));
-    if (cmdSearch.trim()) {
-      const q = cmdSearch.trim().toLowerCase();
-      list = list.filter((item) =>
-        [item.id, item.clientNom, item.telephone, item.adresse, item.statut, item.date, item.entrepriseNom]
-          .join(' ')
-          .toLowerCase()
-          .includes(q)
-      );
-    }
-    list.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-    return list;
-  }, [cmdFilter, cmdSearch, db.commandes]);
-
   const objectiveModalRevenue = useCallback(() => {
-    setModal({ type: 'objectif', objectifType: 'revenu', objectif: revObj || null });
-  }, [revObj]);
+    setModal({ type: 'objectif', objectifType: 'revenu', objectif: null });
+  }, []);
 
   const objectiveModalExpense = useCallback(() => {
-    setModal({ type: 'objectif', objectifType: 'depense', objectif: depObj || null });
-  }, [depObj]);
+    setModal({ type: 'objectif', objectifType: 'depense', objectif: null });
+  }, []);
+
+  const editObjectif = useCallback((objectif) => {
+    setModal({ type: 'objectif', objectifType: normalizeTransactionType(objectif?.type, 'revenu'), objectif });
+  }, []);
 
   const renderPage = () => {
-    if (isAdmin) {
-      if (currentPage === 'dashboard') {
-        return (
-          <DashboardPage
-            db={db}
-            stats={stats}
-            dashboardData={adminDashboard}
-            recentCommandes={dashboardRecentCommandes}
-            period={dashboardPeriod}
-            onPeriodChange={setDashboardPeriod}
-            onNavigate={setCurrentPage}
-            onOpenEntreprise={(entreprise) => setModal({ type: 'entreprise-stats', entreprise })}
-          />
-        );
-      }
-      if (currentPage === 'commandes') {
-        return (
-          <CommandesPage
-            commandes={commandesFiltered}
-            entreprises={db.entreprises}
-            users={db.users}
-            filter={cmdFilter}
-            search={cmdSearch}
-            onFilter={setCmdFilter}
-            onSearch={setCmdSearch}
-            onEdit={(commande) => setModal({ type: 'commande', commande })}
-            onDelete={deleteCommande}
-          />
-        );
-      }
-      if (currentPage === 'users') {
-        return (
-          <UsersPage
-            users={usersSorted}
-            currentUser={currentUser}
-            onDelete={deleteUser}
-            onToggleActive={toggleUserActive}
-          />
-        );
-      }
-      if (currentPage === 'entreprises') {
-        return (
-          <EntreprisesPage
-            entreprises={db.entreprises}
-            db={db}
-            onOpenStats={(entreprise) => setModal({ type: 'entreprise-stats', entreprise })}
-            onEdit={(entreprise) => setModal({ type: 'entreprise', entreprise })}
-            onDelete={deleteEntreprise}
-          />
-        );
-      }
-      if (currentPage === 'finances') {
-        return <FinancesPage stats={stats} transactions={transactionsSorted} entreprises={db.entreprises} />;
-      }
-      if (currentPage === 'objectifs') {
-        return (
-          <ObjectifsPage
-            stats={stats}
-            revObj={revObj}
-            depObj={depObj}
-            revPct={revPct}
-            depPct={depPct}
-            depAlert={depAlert}
-            onEditRevenue={objectiveModalRevenue}
-            onEditExpense={objectiveModalExpense}
-          />
-        );
-      }
-      if (currentPage === 'export') {
-        return (
-          <ExportPage
-            filters={exportFilters}
-            entreprises={db.entreprises}
-            livreurs={livreurs}
-            onChange={setExportFilters}
-            onGenerate={generatePdf}
-            onReset={() => setModal({ type: 'reset-db' })}
-          />
-        );
-      }
-    } else {
-      if (currentPage === 'livreur-dashboard') {
-        return (
-          <LivreurDashboardPage
-            dashboard={livreurDashboard}
-            commandes={livreurCommandesFiltered}
-            onNavigateCommandes={() => setCurrentPage('livreur-commandes')}
-          />
-        );
-      }
-      if (currentPage === 'livreur-commandes') {
-        return (
-          <LivreurCommandesPage
-            commandes={livreurCommandesFiltered}
-            search={cmdSearch}
-            filter={cmdFilter}
-            onSearch={setCmdSearch}
-            onFilter={setCmdFilter}
-            onStart={startCommande}
-            onDeliver={deliverCommande}
-            onPay={payCommande}
-          />
-        );
-      }
-      if (currentPage === 'livreur-history') {
-        return <LivreurHistoryPage transactions={livreurHistory} />;
-      }
+    if (currentPage === 'dashboard') {
+      return (
+        <DashboardPage
+          db={db}
+          stats={stats}
+          dashboardData={adminDashboard}
+          period={dashboardPeriod}
+          onPeriodChange={setDashboardPeriod}
+          onNavigate={setCurrentPage}
+          onOpenEntreprise={(entreprise) => setModal({ type: 'entreprise-stats', entreprise })}
+        />
+      );
+    }
+    if (currentPage === 'users') {
+      return (
+        <UsersPage
+          users={usersSorted}
+          currentUser={currentUser}
+          onDelete={deleteUser}
+          onToggleActive={toggleUserActive}
+        />
+      );
+    }
+    if (currentPage === 'entreprises') {
+      return (
+        <EntreprisesPage
+          entreprises={db.entreprises}
+          db={db}
+          onOpenStats={(entreprise) => setModal({ type: 'entreprise-stats', entreprise })}
+          onEdit={(entreprise) => setModal({ type: 'entreprise', entreprise })}
+          onDelete={deleteEntreprise}
+        />
+      );
+    }
+    if (currentPage === 'finances') {
+      return (
+        <FinancesPage
+          stats={stats}
+          transactions={transactionsSorted}
+          entreprises={db.entreprises}
+          filters={financeFilters}
+          onFiltersChange={setFinanceFilters}
+        />
+      );
+    }
+    if (currentPage === 'objectifs') {
+      return (
+        <ObjectifsPage
+          objectifs={db.objectifs}
+          onAddRevenue={objectiveModalRevenue}
+          onAddExpense={objectiveModalExpense}
+          onEdit={editObjectif}
+          onDelete={deleteObjectif}
+        />
+      );
+    }
+    if (currentPage === 'export') {
+      return (
+        <ExportPage
+          filters={exportFilters}
+          entreprises={db.entreprises}
+          onChange={setExportFilters}
+          onGenerate={generatePdf}
+          onReset={() => setModal({ type: 'reset-db' })}
+        />
+      );
     }
     return <div className="empty-state">Page non disponible.</div>;
   };
 
   const pageTitle = PAGE_TITLES[currentPage] || currentPage;
-  const pendingCommandesCount = Number(adminDashboard?.nb_en_attente ?? stats.nbEnAttente ?? 0);
-  const menuBadge = isAdmin
-    ? { commandes: pendingCommandesCount > 0 ? pendingCommandesCount : null }
-    : {
-        'livreur-commandes': db.commandes.filter((c) =>
-          ['en attente', 'en cours'].includes(normalizeStatus(c.statut))
-        ).length || null,
-      };
 
   if (!ready) {
     return (
@@ -1093,7 +864,12 @@ export default function App() {
   if (!currentUser) {
     return (
       <>
-        <LoginScreen loginForm={loginForm} onChange={setLoginForm} onSubmit={handleLoginSubmit} />
+        <LoginScreen
+          loginForm={loginForm}
+          onChange={setLoginForm}
+          onSubmit={handleLoginSubmit}
+          apiOrigin={desktopConfig?.apiOrigin || API_BASE_URL}
+        />
         <LoadingOverlay open={loadingCount > 0} label={loadingLabel} />
         <ToastList toasts={toasts} />
       </>
@@ -1106,10 +882,10 @@ export default function App() {
         <aside className={`sidebar ${isSidebarOpen ? 'open' : ''}`} id="app-sidebar">
           <div className="sidebar-brand">
             <div className="brand-name">DeliverPro</div>
-            <div className="brand-role">{isAdmin ? 'ADMIN' : 'LIVREUR'}</div>
+            <div className="brand-role">FINANCE</div>
           </div>
           <nav className="sidebar-nav">
-            {navItems.map((item) => {
+            {ADMIN_NAV_ITEMS.map((item) => {
               if (item.section) {
                 return (
                   <div key={`section-${item.section}`} className="nav-section">
@@ -1118,7 +894,6 @@ export default function App() {
                 );
               }
               const isActive = currentPage === item.id;
-              const badgeValue = menuBadge[item.id];
               return (
                 <button
                   key={item.id}
@@ -1132,7 +907,6 @@ export default function App() {
                 >
                   <i className={`fa-solid ${item.icon} ui-fa`} />
                   {item.label}
-                  {badgeValue ? <span className="nav-badge">{badgeValue}</span> : null}
                 </button>
               );
             })}
@@ -1144,10 +918,22 @@ export default function App() {
               </div>
               <div className="user-info">
                 <div className="user-name">{currentUser.nom || currentUser.email}</div>
-                <div className="user-role">{isAdmin ? 'Administrateur' : 'Livreur'}</div>
+                <div className="user-role">Administrateur</div>
               </div>
               <button
-                className="btn-logout"
+                className="btn-user-action"
+                type="button"
+                onClick={() => {
+                  setIsSidebarOpen(false);
+                  setModal({ type: 'change-password' });
+                }}
+                aria-label="Changer le mot de passe"
+                title="Changer le mot de passe"
+              >
+                <i className="fa-solid fa-key ui-fa" />
+              </button>
+              <button
+                className="btn-user-action"
                 type="button"
                 onClick={() => {
                   setIsSidebarOpen(false);
@@ -1193,25 +979,19 @@ export default function App() {
                 <i className="fa-solid fa-rotate ui-fa" /> Actualiser
               </button>
 
-              {isAdmin && currentPage === 'commandes' ? (
-                <button className="btn btn-primary btn-sm" type="button" onClick={() => setModal({ type: 'commande', commande: null })}>
-                  <i className="fa-solid fa-plus ui-fa" /> Nouvelle commande
-                </button>
-              ) : null}
-
-              {isAdmin && currentPage === 'users' ? (
+              {currentPage === 'users' ? (
                 <button className="btn btn-primary btn-sm" type="button" onClick={() => setModal({ type: 'user' })}>
                   <i className="fa-solid fa-plus ui-fa" /> Nouvel utilisateur
                 </button>
               ) : null}
 
-              {isAdmin && currentPage === 'entreprises' ? (
+              {currentPage === 'entreprises' ? (
                 <button className="btn btn-primary btn-sm" type="button" onClick={() => setModal({ type: 'entreprise', entreprise: null })}>
                   <i className="fa-solid fa-plus ui-fa" /> Nouvelle entreprise
                 </button>
               ) : null}
 
-              {isAdmin && currentPage === 'finances' ? (
+              {currentPage === 'finances' ? (
                 <>
                   <button className="btn btn-success btn-sm" type="button" onClick={() => setModal({ type: 'transaction', transactionType: 'revenu' })}>
                     <i className="fa-solid fa-plus ui-fa" /> Revenu
@@ -1238,16 +1018,6 @@ export default function App() {
           </section>
         </main>
       </div>
-
-      {modal?.type === 'commande' ? (
-        <CommandeModal
-          commande={modal.commande}
-          entreprises={db.entreprises}
-          livreurs={livreursPourCommande}
-          onClose={() => setModal(null)}
-          onSubmit={saveCommande}
-        />
-      ) : null}
 
       {modal?.type === 'user' ? (
         <UserModal onClose={() => setModal(null)} onSubmit={saveUser} />
@@ -1283,6 +1053,7 @@ export default function App() {
         <ObjectifModal
           objectif={modal.objectif}
           objectifType={modal.objectifType}
+          entreprises={db.entreprises}
           onClose={() => setModal(null)}
           onSubmit={saveObjectif}
         />
@@ -1290,6 +1061,10 @@ export default function App() {
 
       {modal?.type === 'reset-db' ? (
         <ResetDatabaseModal onClose={() => setModal(null)} onConfirm={confirmResetDatabase} />
+      ) : null}
+
+      {modal?.type === 'change-password' ? (
+        <ChangePasswordModal onClose={() => setModal(null)} onSubmit={changePassword} />
       ) : null}
 
       <LoadingOverlay open={loadingCount > 0} label={loadingLabel} />

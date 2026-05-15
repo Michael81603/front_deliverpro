@@ -1,8 +1,8 @@
-export default function ExportPage({ filters, entreprises, livreurs, onChange, onGenerate, onReset }) {
+export default function ExportPage({ filters, entreprises, onChange, onGenerate, onReset }) {
   return (
     <div className="card card-export">
       <div className="card-title">
-        <i className="fa-solid fa-file-pdf ui-fa" /> Export PDF des Transactions
+        <i className="fa-solid fa-file-pdf ui-fa" /> Export PDF Financier
       </div>
       <div className="form-group">
         <label className="form-label" htmlFor="exportDeb">Date debut</label>
@@ -43,22 +43,6 @@ export default function ExportPage({ filters, entreprises, livreurs, onChange, o
         </select>
       </div>
       <div className="form-group">
-        <label className="form-label" htmlFor="exportLiv">Filtrer par Livreur</label>
-        <select
-          id="exportLiv"
-          className="form-input"
-          value={filters.livId}
-          onChange={(e) => onChange((prev) => ({ ...prev, livId: e.target.value }))}
-        >
-          <option value="">Tous les livreurs</option>
-          {livreurs.map((liv) => (
-            <option key={liv.id} value={String(liv.id)}>
-              {liv.nom}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="form-group">
         <label className="form-label" htmlFor="exportType">Type de contenu</label>
         <select
           id="exportType"
@@ -66,9 +50,8 @@ export default function ExportPage({ filters, entreprises, livreurs, onChange, o
           value={filters.type}
           onChange={(e) => onChange((prev) => ({ ...prev, type: e.target.value }))}
         >
-          <option value="commandes">Commandes</option>
           <option value="transactions">Transactions</option>
-          <option value="complet">Rapport Complet</option>
+          <option value="complet">Rapport complet</option>
         </select>
       </div>
       <div className="divider" />
@@ -79,7 +62,7 @@ export default function ExportPage({ filters, entreprises, livreurs, onChange, o
         <i className="fa-solid fa-trash ui-fa" /> Remise a zero (BDD)
       </button>
       <div className="small-text">
-        Supprime commandes, transactions, objectifs, entreprises et utilisateurs non-admin.
+        Supprime transactions, objectifs, entreprises et utilisateurs secondaires.
       </div>
     </div>
   );

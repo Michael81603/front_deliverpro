@@ -34,7 +34,7 @@ export default function EntreprisesPage({ entreprises, db, onOpenStats, onEdit, 
             </div>
 
             <div className="between-row">
-              <span className="small-text">{stats.nb} commandes</span>
+              <span className="small-text">{stats.nb} transactions</span>
               <span className="small-text">{ent.telephone || '-'}</span>
             </div>
 

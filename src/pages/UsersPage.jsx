@@ -1,5 +1,3 @@
-import { normalizeRole } from '../api';
-
 export default function UsersPage({ users, currentUser, onDelete, onToggleActive }) {
   return (
     <div className="table-container">
@@ -21,15 +19,14 @@ export default function UsersPage({ users, currentUser, onDelete, onToggleActive
         <tbody>
           {users.map((user) => {
             const isCurrent = currentUser && String(currentUser.id) === String(user.id);
-            const role = normalizeRole(user.role);
             return (
               <tr key={`${user.id}-${user.email}`}>
                 <td>#{user.id ?? '-'}</td>
                 <td>{user.nom || '-'}</td>
                 <td>{user.email || '-'}</td>
                 <td>
-                  <span className={`badge ${role === 'admin' ? 'badge-delivered' : 'badge-progress'}`}>
-                    {role === 'admin' ? 'Admin' : 'Livreur'}
+                  <span className="badge badge-delivered">
+                    Admin
                   </span>
                 </td>
                 <td>{user.telephone || '-'}</td>
